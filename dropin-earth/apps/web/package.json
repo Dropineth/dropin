@@ -32,6 +32,7 @@
     "@dropin/ui": "file:../../packages/ui",
     "@react-three/drei": "^10.7.6",
     "@react-three/fiber": "^9.4.0",
+    "h3-js": "4.5.0",
     "leaflet": "^1.9.4",
     "maplibre-gl": "6.4.1",
     "next": "15.5.28",

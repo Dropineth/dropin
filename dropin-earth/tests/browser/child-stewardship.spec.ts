@@ -63,7 +63,7 @@ async function main() {
       assert.equal(contentRequests.length, beforeContent, "Online verification and explicit authorization send metadata/digest only, never observation contents");
     };
     const choose = async (name: string) => { await page.getByRole("button", { name, exact: true }).click(); };
-    const navigate = async (screen: string) => { const details = page.locator("details"); if (!await details.evaluate(element => element.hasAttribute("open"))) await page.getByText("家长与老师导览 · 查看全部主题", { exact: true }).click(); await page.locator(`button[data-screen-id="${screen}"]`).click(); };
+    const navigate = async (screen: string, target = page) => { const details = target.locator("details"); if (!await details.evaluate(element => element.hasAttribute("open"))) await target.getByText("家长与老师导览 · 查看全部主题", { exact: true }).click(); await target.locator(`button[data-screen-id="${screen}"]`).click(); };
     assert.equal(await page.locator('input[type="file"],input[type="text"],textarea').count(), 0);
     await page.keyboard.press("Tab"); assert.match(await page.locator(":focus").innerText(), /跳到主要内容/);
     await page.keyboard.press("Enter");
@@ -87,7 +87,15 @@ async function main() {
     await choose("停一停"); await page.getByText(/已确认撤回学习与发送选择/).waitFor();
     await navigate("S16"); assert.equal(await page.getByRole("button", { name: "再次核对这次发送" }).isDisabled(), true); assert.equal(observations.length, 2);
     await page.reload({ waitUntil: "networkidle" }); await navigate("S15"); await page.getByRole("heading", { name: "1 份本机草稿" }).waitFor();
-    await navigate("S03"); await page.getByLabel("虚构的练习角色").selectOption("synthetic-b"); await navigate("S15"); await page.getByRole("heading", { name: "这里还没有草稿" }).waitFor();
+    // Changing fictional profiles must drop the previous user's unsaved choices.
+    await navigate("S03"); await page.locator("#reading-age").selectOption("13-17");
+    await navigate("S12"); await page.getByRole("radio", { name: "我看到了黄色叶片" }).check();
+    await navigate("S08"); await choose("还有哪些事不知道？");
+    await navigate("S03"); await page.getByLabel("虚构的练习角色").selectOption("synthetic-b");
+    assert.equal(await page.locator("#reading-age").inputValue(), "9-12");
+    await navigate("S12"); assert.equal(await page.getByRole("radio", { name: "我还不确定", exact: true }).isChecked(), true);
+    await navigate("S08"); assert.equal(await page.getByText(/我们不知道真实树木的位置/).count(), 0);
+    await navigate("S15"); await page.getByRole("heading", { name: "这里还没有草稿" }).waitFor();
     await navigate("S03"); await page.getByLabel("虚构的练习角色").selectOption("synthetic-a"); await navigate("S15"); await page.getByRole("heading", { name: "1 份本机草稿" }).waitFor();
     for (let index = 1; index <= 35; index++) { await navigate(`S${String(index).padStart(2, "0")}`); assert.equal(await page.locator("h1").count(), 1); assert.equal(await page.locator("h1").evaluate(element => element === document.activeElement), true); }
     await page.getByRole("combobox", { name: "语言", exact: true }).selectOption("en");
@@ -109,7 +117,14 @@ async function main() {
     await page.locator("details").evaluate(element => element.removeAttribute("open"));
     const screenshotDirectory = process.env.CHILD_SCREENSHOT_DIR;
     if (screenshotDirectory) { await mkdir(screenshotDirectory, { recursive: true }); await page.screenshot({ path: join(screenshotDirectory, `stewardship-${engine}-mobile.png`), fullPage: true }); }
+    // A second tab has already decrypted the draft when the first tab clears it.
+    const otherTab = await context.newPage(); otherTab.setDefaultTimeout(12_000);
+    await otherTab.goto(base, { waitUntil: "networkidle" });
+    await navigate("S15", otherTab); await otherTab.getByRole("heading", { name: "1 份本机草稿" }).waitFor();
     await navigate("S27"); await choose("清除当前角色的本机草稿"); await page.getByText(/草稿和加密密钥已清除/).waitFor(); await navigate("S15"); await page.getByRole("heading", { name: "这里还没有草稿" }).waitFor();
+    await otherTab.getByRole("heading", { name: "这里还没有草稿" }).waitFor();
+    await navigate("S16", otherTab); assert.equal(await otherTab.getByRole("button", { name: "发送这份练习草稿", exact: true }).count(), 0);
+    await otherTab.close();
     // Storage failures must not revive an old unbound draft on reload, even when IDB still works.
     const failedStorageContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await failedStorageContext.addInitScript(() => {
@@ -260,7 +275,7 @@ async function main() {
     }
     assert.equal(contentRequests.length, observations.length, "No draft-content bytes sent to authorization, recovery or other endpoints"); assert.ok(grantRequests.length > 0);
     assert.equal(errors.length, 0, errors.join("\n")); assert.equal(outbound.length, 0, "No third-party requests, telemetry or media");
-    console.log(JSON.stringify({ engine, result: "PASS", screens: 35, locales: ["zh-CN", "en"], networkDiagnostic, actualHonoDomain: true, store: "TestChildStore only", encryptedIndexedDB: true, localStorageFailureReloadDenied: true, consumedTicketDoubleStorageFailureOfflineStopReloadDenied: true, restartReadOnlyUntilExplicitPerObjectGrant: true, allLocalWritesFailedOfflineWithdrawalRestartOldDraftStillPresentDenied: true, authorizationMetadataOnly: true, suspendedCancellationRetryAfterLocalCleanup: true, duplicateObservationPosts: 2, persistedObservations: 1, unauthorizedPostWithdrawalPosts: 0, thirdPartyRequests: outbound.length, pageErrors: errors.length, browserExecutable: executablePath ?? "playwright-installed" }));
+    console.log(JSON.stringify({ engine, result: "PASS", screens: 35, locales: ["zh-CN", "en"], networkDiagnostic, actualHonoDomain: true, store: "TestChildStore only", encryptedIndexedDB: true, roleSwitchClearsUnsavedChoices: true, crossTabDraftClear: true, localStorageFailureReloadDenied: true, consumedTicketDoubleStorageFailureOfflineStopReloadDenied: true, restartReadOnlyUntilExplicitPerObjectGrant: true, allLocalWritesFailedOfflineWithdrawalRestartOldDraftStillPresentDenied: true, authorizationMetadataOnly: true, suspendedCancellationRetryAfterLocalCleanup: true, duplicateObservationPosts: 2, persistedObservations: 1, unauthorizedPostWithdrawalPosts: 0, thirdPartyRequests: outbound.length, pageErrors: errors.length, browserExecutable: executablePath ?? "playwright-installed" }));
     await context.close();
   } finally { await browser?.close(); if (server) await new Promise<void>(resolve => server!.close(() => resolve())); await rm(directory, { recursive: true, force: true }); }
 }

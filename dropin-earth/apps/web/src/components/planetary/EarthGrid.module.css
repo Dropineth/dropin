@@ -1,0 +1,61 @@
+.section {
+  padding: clamp(1rem, 3vw, 2rem);
+  border-radius: 1.375rem;
+  border: 1px solid #d0ded4;
+  background: #fbfdf9;
+  color: #173d35;
+  scroll-margin-block-start: 1rem;
+}
+
+.heading h2,
+.result h3 { margin: 0; }
+.heading p,
+.result p { max-width: 68ch; margin: .5rem 0; line-height: 1.55; }
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(7rem, .6fr) auto;
+  gap: .75rem;
+  margin-block: 1rem .5rem;
+  align-items: end;
+}
+.form label { display: grid; gap: .35rem; font-weight: 650; font-size: .9rem; }
+.form input,
+.form select,
+.form button,
+.drill button,
+.drill summary {
+  min-block-size: 2.75rem;
+  border: 1px solid #819c8b;
+  border-radius: .55rem;
+  padding: .5rem .75rem;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+}
+.form input, .form select { width: 100%; }
+.form button { color: #fff; background: #1c5948; font-weight: 700; }
+.section :is(button, summary):not(:disabled) { cursor: pointer; }
+.section button:disabled { opacity: .7; }
+.section :is(button, input, select, a, summary):focus-visible {
+  outline: 2px solid #2a6e5b;
+  outline-offset: 3px;
+}
+.hint { color: #426456; margin: .65rem 0; font-size: .9rem; line-height: 1.5; }
+.error { color: #91292d; font-weight: 650; }
+.status p { font-weight: 650; margin-block: 1rem .6rem; }
+.results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.result { min-width: 0; border: 1px solid #d0ded4; border-radius: .75rem; padding: 1rem; }
+.result dl { display: grid; gap: .5rem; margin-block: .6rem; }
+.result dl div { display: flex; flex-wrap: wrap; gap: .25rem .65rem; align-items: baseline; }
+.result dt { font-weight: 650; }
+.result dd { margin: 0; overflow-wrap: anywhere; }
+.drill { display: flex; flex-wrap: wrap; gap: .55rem; }
+.drill summary { align-content: center; }
+.drill ul { list-style: none; margin: .45rem 0 0; padding: 0; display: grid; gap: .35rem; }
+.links { display: flex; flex-wrap: wrap; gap: .25rem 1.2rem; }
+.links a { display: inline-flex; align-items: center; min-block-size: 2.75rem; text-decoration: underline; text-underline-offset: .2em; font-weight: 650; }
+
+@media (max-width: 680px) {
+  .form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .results { grid-template-columns: minmax(0, 1fr); }
+}

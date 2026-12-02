@@ -420,6 +420,41 @@ async function interactions() {
               assert.equal(await currentRooms.locator("article").count(), 3);
               for (const id of ["L112", "L203", "L202"]) assert.match(await currentRooms.innerText(), new RegExp(id));
               assert.doesNotMatch(await currentRooms.innerText(), /L201/);
+              const alias = await page.request.get(new URL(`${path}/grid`, base).href, { maxRedirects: 0 });
+              assert.equal(alias.status(), 308);
+              assert.equal(new URL(alias.headers().location ?? "", base).href, new URL(`${path}#grid`, base).href);
+              const grid = page.locator("#grid");
+              const latitude = grid.locator('input[name="latitude"]');
+              const longitude = grid.locator('input[name="longitude"]');
+              const earthCanvas = page.locator("[data-reference-globe] canvas");
+              const globeRect = await earthCanvas.boundingBox();
+              assert.ok(globeRect);
+              await earthCanvas.click({ position: { x: globeRect.width * .5, y: globeRect.height * .49 } });
+              assert.ok(Math.abs(Number(await latitude.inputValue()) - 12) < .5, "Globe selection fills the grid coordinate");
+              await latitude.fill("91");
+              await longitude.fill("0");
+              await latitude.press("Enter");
+              await grid.getByRole("alert").waitFor();
+              assert.equal(await grid.locator("[data-h3-resolution]").count(), 0);
+              await latitude.fill("37.77593873");
+              await longitude.fill("-122.41795063");
+              await grid.locator("select").selectOption("9");
+              await latitude.press("Enter");
+              const cell = grid.locator('[data-h3-resolution="9"]');
+              await cell.waitFor();
+              assert.match(await cell.innerText(), /8928308280fffff/);
+              assert.match(await grid.innerText(), /Environmental data unknown|环境数据未知/);
+              assert.match(await grid.innerText(), /ease6933-hex3km-v1:/);
+              await cell.getByRole("button", { name: /Parent cell|上一级网格/ }).click();
+              const parent = grid.locator('[data-h3-resolution="8"]');
+              await parent.waitFor();
+              await parent.locator("summary").focus();
+              await page.keyboard.press("Enter");
+              const children = parent.locator("details button");
+              assert.equal(await children.count(), 7);
+              await children.filter({ hasText: "8928308280fffff" }).click();
+              await cell.waitFor();
+              assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, "Grid results stay within the viewport");
             }
             if (view === "evidence") {
               assert.equal(await page.locator('[data-evidence-state][data-status="not-established"]').count(), 5);
@@ -429,6 +464,25 @@ async function interactions() {
               assert.match(await page.getByRole("tabpanel").innerText(), /Not supplied|尚未提供/);
               await page.keyboard.press("End");
               assert.equal(await page.getByRole("tab", { name: locale === "zh" ? "适用范围" : "Use & limits", exact: true }).getAttribute("aria-selected"), "true");
+              const catalog = page.locator("#planetary-sources");
+              assert.match(await catalog.getAttribute("data-catalog-version") ?? "", /^canopyproof\.planetary-layers\.v\d+$/);
+              const forest = catalog.locator('[data-layer="forest"]');
+              assert.equal(await forest.getAttribute("data-coverage"), "unknown");
+              const summary = forest.locator("summary");
+              assert.match(await summary.innerText(), locale === "zh" ? /森林与土地覆盖.*未知/s : /Forest and land cover.*Unknown/s);
+              assert.equal(await forest.locator("dl").isVisible(), false);
+              await summary.focus();
+              await page.keyboard.press("Enter");
+              assert.equal(await forest.locator("dl").isVisible(), true);
+              assert.equal(await forest.getByRole("link", { name: "ESA WorldCover" }).getAttribute("href"), "https://esa-worldcover.org/en/data-access");
+              const unknown = locale === "zh" ? "未知" : "Unknown";
+              const values = await forest.locator("dd").allTextContents();
+              assert.deepEqual(values, [...Array<string>(6).fill(unknown), locale === "zh" ? "暂无核验记录" : "No verification record"]);
+              const geography = catalog.locator('[data-layer="geographic-context"]');
+              assert.equal(await geography.getAttribute("data-coverage"), "reference");
+              await geography.locator("summary").click();
+              assert.match(await geography.locator("dl").innerText(), locale === "zh" ? /公有领域.*暂无核验记录/s : /Public domain.*No verification record/s);
+              assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, "Layer disclosure stays within the viewport");
             }
             if (view === "participation") {
               assert.equal(await page.locator('input, [data-wallet], form').count(), 0, "Status page has no payment or entry form");
@@ -537,6 +591,24 @@ async function interactions() {
       assert.equal(await page.locator('footer a[href="/explorer?lang=zh"]').count(), 1, "Chinese public records link targets the localized Explorer");
       await page.locator('a[href="/zh"]').first().click(); await page.waitForURL(new URL("/zh", base).href);
       assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
+    });
+    for (const prefix of ["", "/en"]) await check(`${prefix || "zh"} synthetic collaboration is readable and keyboard-operable`, async () => {
+      const response = await page.goto(new URL(`${prefix}/life/agents`, base).href, { waitUntil: "networkidle" });
+      assert.equal(response?.status(), 200);
+      const demo = page.locator("#collaboration-demo");
+      assert.match(await demo.innerText(), /只读合成示例|Read-only synthetic example/i);
+      assert.equal(await demo.locator("details").count(), 10);
+      assert.equal(await demo.locator("form, iframe, button, input").count(), 0);
+      const universe = demo.locator('[data-collaboration-scale="universe"]');
+      assert.equal(await universe.locator("article").isVisible(), false);
+      await universe.locator("summary").focus();
+      await page.keyboard.press("Enter");
+      const article = universe.locator("article");
+      assert.equal(await article.isVisible(), true);
+      assert.match(await article.innerText(), /概念层级|Conceptual level/);
+      assert.equal(await article.locator("[data-collaboration-issue]").count(), 2);
+      assert.match(await article.locator('[data-collaboration-issue="issue:sample-dispute"]').innerText(), /观测助手|Observation agent/);
+      assert.equal(await demo.locator(`a[href="${prefix}/life/trust"]`).count(), 1);
     });
     for (const locale of ["zh", "en"]) await check(`${locale} keyboard draft and no false receipt`, async () => {
       await page.goto(new URL(locale === "en" ? "/en/life/partners" : "/life/partners", base).href, { waitUntil: "networkidle" });
@@ -736,9 +808,10 @@ async function accessibilityAndUnavailableSources() {
 async function main() {
   mkdirSync(output, { recursive: true });
   const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+  const chromiumExecutable = process.env.CANOPYPROOF_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined);
   let browserVersion: string | null = null;
   try {
-    browser = await engines[engine].launch({ ...(engine === "chromium" && existsSync(chrome) ? { executablePath: chrome } : {}), headless: true });
+    browser = await engines[engine].launch({ ...(engine === "chromium" && chromiumExecutable ? { executablePath: chromiumExecutable } : {}), headless: true });
     browserVersion = browser.version();
     for (const profile of profiles) await routeMatrix(profile);
     await interactions();

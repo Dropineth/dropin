@@ -23,7 +23,7 @@ const timestampSchema = z.string().datetime({ offset: true });
 const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const boundedIdentifierSchema = z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,239}$/);
 const publicOrganizationIdSchema = z.string().regex(/^cp_public_org_[a-f0-9]{24}$/);
-const publicProjectIdSchema = z.string().regex(/^cp_public_project_[a-f0-9]{24}$/);
+export const canopyProofPublicProjectIdSchema = z.string().regex(/^cp_public_project_[a-f0-9]{24}$/);
 const publicationIdSchema = z.string().regex(/^cp_public_transparency_[a-f0-9]{24}$/);
 const issueCodeSchema = z.string().regex(/^[a-z][a-z0-9_]{0,95}$/);
 
@@ -60,7 +60,7 @@ const locationSchema = z
 export const canopyProofPublicExplorerProjectSchema = z
   .object({
     publicOrganizationId: publicOrganizationIdSchema,
-    publicProjectId: publicProjectIdSchema,
+    publicProjectId: canopyProofPublicProjectIdSchema,
     publicationId: publicationIdSchema,
     state: z.enum(canopyProofPublicExplorerStates),
     recordIssuedOn: daySchema,

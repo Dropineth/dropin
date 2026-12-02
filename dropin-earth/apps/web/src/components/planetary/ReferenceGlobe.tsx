@@ -2,11 +2,12 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { referenceLand } from "./referenceLand";
+import type { GridPoint } from "@/data/planetary-grid";
 import { LIFEPP_PUBLIC_BRAND } from "@/data/life/public-brand";
 import manifest from "@/data/life/site-manifest.json";
 import styles from "./ReferenceGlobe.module.css";
 
-type GlobeControls = { rotate: (degrees: number) => void; toggle: () => void };
+type GlobeControls = { rotate: (degrees: number) => void; toggle: () => void; refresh: () => void };
 type Vector = readonly [number, number, number];
 type Texture = { pixels: Uint8ClampedArray; width: number; height: number };
 type TextureMap = {
@@ -39,14 +40,27 @@ const landVectors = referenceLand.map((ring) => ring.map(([lon, lat]) => vector(
 const wrapLongitude = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
 
 /** A bounded, local reference renderer. It does not render or validate project geometry. */
-export function ReferenceGlobe({ locale, compact = false }: { locale: "en" | "zh"; compact?: boolean }) {
+export function ReferenceGlobe({
+  locale, compact = false, selectedPoint = null, onSelect,
+}: {
+  locale: "en" | "zh";
+  compact?: boolean;
+  selectedPoint?: GridPoint | null;
+  onSelect?: (point: GridPoint) => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<GlobeControls | null>(null);
+  const selectionRef = useRef({ selectedPoint, onSelect });
   const [backend, setBackend] = useState<"initializing" | "canvas" | "static">("initializing");
   const [spinning, setSpinning] = useState(false);
   const captionId = useId();
   const zh = locale === "zh";
+
+  useEffect(() => {
+    selectionRef.current = { selectedPoint, onSelect };
+    controlsRef.current?.refresh();
+  }, [selectedPoint, onSelect]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -73,7 +87,7 @@ export function ReferenceGlobe({ locale, compact = false }: { locale: "en" | "zh
     let inViewport = true;
     let spin = !motion.matches;
     let longitude = 35;
-    let drag: { x: number; pointerId: number } | null = null;
+    let drag: { x: number; startX: number; startY: number; moved: boolean; pointerId: number } | null = null;
     let width = 0;
     let height = 0;
     let dpr = 1;
@@ -90,6 +104,23 @@ export function ReferenceGlobe({ locale, compact = false }: { locale: "en" | "zh
         y: cy - (point[1] * COS_TILT - depth * SIN_TILT) * radius,
         z: depth * COS_TILT + point[1] * SIN_TILT,
       };
+    }
+
+    function selectAt(clientX: number, clientY: number) {
+      const select = selectionRef.current.onSelect;
+      if (!select) return;
+      const rect = canvas!.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const radius = Math.min(width * .355, height * .405);
+      // Invert the same orthographic projection used by draw() and prepareTexture().
+      const x = ((clientX - rect.left) * width / rect.width - width * .5) / radius;
+      const y = (height * .49 - (clientY - rect.top) * height / rect.height) / radius;
+      const distance = x * x + y * y;
+      if (distance > 1) return;
+      const depth = Math.sqrt(1 - distance);
+      const latitude = Math.asin(Math.max(-1, Math.min(1, y * COS_TILT + depth * SIN_TILT))) / RAD;
+      const lon = longitude + Math.atan2(x, depth * COS_TILT - y * SIN_TILT) / RAD;
+      select({ latitude, longitude: wrapLongitude(lon) });
     }
 
     function prepareTexture() {
@@ -214,6 +245,17 @@ export function ReferenceGlobe({ locale, compact = false }: { locale: "en" | "zh
         c.shadowBlur = 0; c.lineWidth = 1;
         c.beginPath(); c.arc(point.x, point.y, 9, 0, Math.PI * 2); c.stroke();
       }
+      const selected = selectionRef.current.selectedPoint;
+      if (selected) {
+        const point = project(vector(selected.latitude, selected.longitude), radius, cx, cy);
+        if (point.z > .02) {
+          c.strokeStyle = "#fff3ca";
+          c.lineWidth = 2;
+          c.beginPath();
+          c.arc(point.x, point.y, 7, 0, Math.PI * 2);
+          c.stroke();
+        }
+      }
       if (firstDraw) { firstDraw = false; setBackend("canvas"); }
     }
 
@@ -242,6 +284,7 @@ export function ReferenceGlobe({ locale, compact = false }: { locale: "en" | "zh
     controlsRef.current = {
       rotate(degrees) { setSpin(false); longitude = wrapLongitude(longitude + degrees); requestDraw(); },
       toggle() { setSpin(!spin); },
+      refresh: requestDraw,
     };
 
     function resize() {
@@ -286,18 +329,23 @@ export function ReferenceGlobe({ locale, compact = false }: { locale: "en" | "zh
     motion.addEventListener("change", onMotion);
     canvas.addEventListener("pointerdown", (event) => {
       if (!event.isPrimary || event.button !== 0) return;
-      drag = { x: event.clientX, pointerId: event.pointerId };
+      drag = { x: event.clientX, startX: event.clientX, startY: event.clientY, moved: false, pointerId: event.pointerId };
       setSpin(false);
       canvas.setPointerCapture(event.pointerId);
     }, { signal });
     canvas.addEventListener("pointermove", (event) => {
       if (!drag || event.pointerId !== drag.pointerId) return;
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) >= 5) drag.moved = true;
+      if (selectionRef.current.onSelect && !drag.moved) return;
       longitude = wrapLongitude(longitude - (event.clientX - drag.x) * .32);
       drag.x = event.clientX;
       requestDraw();
     }, { signal });
     const endDrag = (event: PointerEvent) => {
       if (drag?.pointerId !== event.pointerId) return;
+      if (event.type === "pointerup" && !drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5) {
+        selectAt(event.clientX, event.clientY);
+      }
       if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
       drag = null;
     };
@@ -373,6 +421,7 @@ export function ReferenceGlobe({ locale, compact = false }: { locale: "en" | "zh
       <figcaption className={styles.caption} id={captionId}>
         <span>{zh ? "地图底图：Natural Earth（公有领域）。标记仅表示地区示例，不代表实测地块或已核证项目。" : "Map: Natural Earth, public domain. Markers show regional examples, not surveyed sites or verified projects."}</span>
         <span>{zh ? "拖动地球或使用按钮旋转。深圳面积来自规划资料，不能据此认定实测面积或场地已开放。" : "Drag the globe or use the buttons to rotate. The Shenzhen area comes from planning documents. It does not confirm surveyed dimensions or an open venue."}</span>
+        {onSelect && <a href="#grid">{zh ? "在地球上选点，或输入坐标查询网格" : "Pick a point on the globe or enter grid coordinates"}</a>}
       </figcaption>
     </figure>
   );
