@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import test from "node:test";
 import { planetaryHref, planetaryViews } from "../../apps/web/src/data/planetary";
 import { publicExplorerRecordMetadata } from "../../apps/web/src/data/public-explorer-metadata";
-import { bilingualPublicPages, publicPageLanguages } from "../../apps/web/src/data/public-page-metadata";
+import { publicPageLanguages } from "../../apps/web/src/data/public-page-metadata";
 import { renderedMetadata } from "../helpers/lifepp-metadata";
 
 test("planetary reference routes keep paired languages separate from existing Life routes", () => {
@@ -15,7 +15,7 @@ test("planetary reference routes keep paired languages separate from existing Li
 
 test("the sitemap advertises both languages for the Earth, evidence and public record entry points", () => {
   const { sitemap } = renderedMetadata(true);
-  for (const path of bilingualPublicPages) {
+  for (const path of ["/about", "/ecology", "/explorer", "/faq", "/feedback"]) {
     const languages = publicPageLanguages(path);
     for (const url of [languages.en, languages["zh-CN"]]) {
       const entries = sitemap.filter((entry) => entry.url === url);
