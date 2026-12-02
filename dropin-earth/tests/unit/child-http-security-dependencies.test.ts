@@ -21,7 +21,7 @@ test('security fixes pin the first patched versions and resolve the API to those
   const api = JSON.parse(await readFile('services/api/package.json', 'utf8'));
   const lock = JSON.parse(await readFile('package-lock.json', 'utf8')) as { packages: Record<string, { version?: string }> };
   assert.equal(root.overrides.hono, '4.13.16');
-  for (const [name, version] of Object.entries({ hono: '4.13.16', '@hono/node-server': '2.1.6', 'fast-xml-parser': '5.12.0' })) {
+  for (const [name, version] of Object.entries({ hono: '4.13.16', '@hono/node-server': '2.1.6', 'fast-xml-parser': '5.12.1' })) {
     assert.equal(api.dependencies[name], version);
     const entries = Object.entries(lock.packages).filter(([path]) => path.endsWith(`node_modules/${name}`));
     assert.equal(entries.length, 1, `no stale vulnerable duplicate of ${name}`);
