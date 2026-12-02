@@ -1,7 +1,9 @@
 import { lifeRoutes, isProductionSite } from "../data/life/navigation";
 import type { MetadataRoute } from "next";
 import { planetaryHref, planetaryLanguages, planetaryViews } from "../data/planetary";
-import { bilingualPublicPages, publicPageLanguages } from "../data/public-page-metadata";
+import { publicPageLanguages } from "../data/public-page-metadata";
+
+const bilingualPublicPages = ["/about", "/ecology", "/explorer", "/faq", "/feedback"] as const;
 
 const routes = [
   "",

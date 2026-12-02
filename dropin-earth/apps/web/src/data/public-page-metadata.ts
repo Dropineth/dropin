@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import { isProductionSite } from "./life/navigation";
 
 export type PublicPageLanguage = { lang?: string | string[] };
-export const bilingualPublicPages = ["/about", "/ecology", "/explorer", "/faq", "/feedback"] as const;
-
 export function publicPageLocale(language: string | string[] | undefined): "en" | "zh" {
   const first = Array.isArray(language) ? language[0] : language;
   return first === "zh" || first === "zh-CN" ? "zh" : "en";
