@@ -1,6 +1,7 @@
 import { CanopyProofLogo } from "../canopyproof/CanopyProofLogo";
 import { planetaryHref, planetaryTitles, type PlanetaryLocale, type PlanetaryView } from "@/data/planetary";
 import { LIFEPP_PUBLIC_BRAND } from "@/data/life/public-brand";
+import { PlanetaryLayerCatalog } from "./PlanetaryLayerCatalog";
 import { ReferenceGlobe } from "./ReferenceGlobe";
 import { ReferencePanels } from "./ReferencePanels";
 import styles from "./PlanetarySite.module.css";
@@ -79,6 +80,7 @@ export function PlanetarySite({ locale = "en", view = "home" }: { locale?: Plane
       </> : <div className={styles.workspace}>
         <div className={styles.workspaceHeading}><p className={styles.eyebrow}>CANOPYPROOF</p><h1>{planetaryTitles[locale][view]}</h1><p>{descriptions[view]}</p></div>
         <ReferencePanels view={view} locale={locale} />
+        {view === "evidence" && <PlanetaryLayerCatalog locale={locale} />}
       </div>}
     </main>
     <footer className={styles.footer}>

@@ -17,8 +17,9 @@ assert.equal(target.username + target.password + target.search + target.hash, ""
 const baseOrigin = target.origin;
 const output = process.env.LIFEPP_MAPLIBRE_OUTPUT_DIR ?? process.env.LIFEPP_BROWSER_OUTPUT_DIR ?? "docs/lifepp/release-remediation";
 await mkdir(output, { recursive: true });
+const executablePath = process.env.CANOPYPROOF_CHROMIUM_EXECUTABLE;
 const browser = await chromium.launch({
-  ...(process.platform === "darwin" ? { channel: "chrome" } : {}),
+  ...(executablePath ? { executablePath } : process.platform === "darwin" ? { channel: "chrome" } : {}),
   // Match the existing repository WebGL suite's reproducible software renderer.
   args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"], headless: true,
 });

@@ -1,0 +1,57 @@
+.example {
+  border: 1px solid var(--life-border);
+  border-radius: var(--life-radius-card);
+  background: var(--life-paper);
+  padding: clamp(16px, 4vw, 36px);
+}
+
+.example .source {
+  margin: 0 0 20px;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+
+.scales { border-block: 1px solid var(--life-border); }
+.scale + .scale { border-top: 1px solid var(--life-border); }
+
+.scale > summary {
+  min-height: 48px;
+  padding: 12px 8px;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.scale[open] > summary { color: var(--life-purple); }
+.scale > summary small { margin-inline-start: 12px; color: var(--life-muted); font-weight: 450; }
+
+.nodes,
+.protocols > dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 12px;
+}
+
+.nodes { margin: 0 0 16px; }
+
+.node,
+.protocols > dl > div {
+  min-width: 0;
+  border: 1px solid var(--life-border);
+  border-radius: 12px;
+  background: var(--life-bg);
+  padding: 16px;
+}
+
+.node dd,
+.protocols dd { margin-inline-start: 0; }
+
+.node dt { font-size: .875rem; color: var(--life-muted); }
+.node dl > div + div { margin-top: 10px; }
+.node .concept { margin: 6px 0 0; font-size: .875rem; }
+.node h4 { margin-top: 14px; }
+.node h4 + p { margin: 4px 0 0; }
+.node h4 + ul { margin-top: 6px; }
+.node li small { display: block; color: var(--life-muted); }
+.protocols { margin-top: 32px; }
+.protocols dt strong { color: var(--life-purple); }
+.protocols dd { margin-top: 4px; color: var(--life-muted); }

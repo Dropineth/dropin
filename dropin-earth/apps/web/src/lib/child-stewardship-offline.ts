@@ -77,14 +77,16 @@ export function parseChildDraft(input: unknown): ChildDraft {
 const associatedData = (profile: ChildDraft["profile"], id: string, schema: string = CHILD_DRAFT_SCHEMA) => new TextEncoder().encode(`${schema}:${profile}:${id}`);
 export class ChildDraftVault {
   private generations = new Map<ChildDraft["profile"], number>();
-  private keys = new Map<ChildDraft["profile"], Promise<CryptoKey>>();
+  private pendingKeys = new Map<ChildDraft["profile"], Promise<CryptoKey>>();
   constructor(readonly storage: ChildDraftStorage, private readonly cryptography: Crypto = globalThis.crypto) {}
   private key(profile: ChildDraft["profile"]): Promise<CryptoKey> {
-    const pending = this.keys.get(profile);
+    const pending = this.pendingKeys.get(profile);
     if (pending) return pending;
     const result = this.loadKey(profile);
-    this.keys.set(profile, result);
-    void result.catch(() => this.keys.delete(profile));
+    this.pendingKeys.set(profile, result);
+    // A completed key lookup cannot be cached across another tab's cleanup.
+    const forget = () => { if (this.pendingKeys.get(profile) === result) this.pendingKeys.delete(profile); };
+    void result.then(forget, forget);
     return result;
   }
   private async loadKey(profile: ChildDraft["profile"]): Promise<CryptoKey> {
@@ -128,9 +130,8 @@ export class ChildDraftVault {
   async forgetSession(profile: ChildDraft["profile"]): Promise<void> { this.generations.set(profile, (this.generations.get(profile) ?? 0) + 1); await this.storage.removeSession(profile); }
   async clear(profile: ChildDraft["profile"]): Promise<void> {
     this.generations.set(profile, (this.generations.get(profile) ?? 0) + 1);
-    await this.keys.get(profile)?.catch(() => undefined);
+    await this.pendingKeys.get(profile)?.catch(() => undefined);
     await this.storage.clear(profile);
-    this.keys.delete(profile);
   }
   async list(profile: ChildDraft["profile"]): Promise<ChildDraft[]> {
     const records = await this.storage.list(profile);

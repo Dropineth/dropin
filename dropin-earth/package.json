@@ -116,17 +116,17 @@
     "esbuild": "0.28.1",
     "eslint": "10.8.0",
     "form-data": "4.0.6",
-    "next": "15.5.28",
+    "next": "15.5.29",
     "pg": "8.23.1",
     "playwright": "1.59.1",
     "postcss": "8.5.26",
     "prisma": "^6.19.3",
-    "tar": "7.5.22",
+    "tar": "8.1.0",
     "tsx": "4.22.4",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.49.0",
     "wrangler": "4.148.0",
-    "ws": "8.21.0"
+    "ws": "8.23.0"
   },
   "overrides": {
     "postcss": "8.5.26",
@@ -139,32 +139,32 @@
       "sharp": "0.35.5"
     },
     "esbuild": "0.28.1",
-    "glob": "14.0.2",
-    "minimatch": "11.0.1",
+    "glob": "14.0.6",
+    "minimatch": "11.0.8",
     "@opennextjs/aws": {
       "esbuild": "0.28.1"
     },
     "wrangler": {
       "esbuild": "0.28.1"
     },
-    "ws": "8.21.0",
+    "ws": "8.23.0",
     "miniflare": {
-      "ws": "8.21.0"
+      "ws": "8.23.0"
     },
     "@expo/cli": {
-      "ws": "8.21.0"
+      "ws": "8.23.0"
     },
     "@react-native/dev-middleware": {
-      "ws": "8.21.0"
+      "ws": "8.23.0"
     },
     "metro": {
-      "ws": "8.21.0"
+      "ws": "8.23.0"
     },
     "react-native": {
-      "ws": "8.21.0"
+      "ws": "8.23.0"
     },
     "react-devtools-core": {
-      "ws": "8.21.0"
+      "ws": "8.23.0"
     },
     "shell-quote": "1.11.0",
     "js-yaml": "4.3.0",
@@ -192,6 +192,10 @@
     },
     "qs": "6.16.1",
     "undici": "7.30.1",
-    "zod": "4.6.6"
+    "zod": "4.6.6",
+    "cross-spawn": "7.1.0",
+    "effect": "3.22.1",
+    "terser": "5.51.3",
+    "fast-xml-parser": "5.12.1"
   }
 }

@@ -52,6 +52,15 @@ test("AT-22 shared device cleanup removes only selected profile drafts and keys"
   await vault.clear("synthetic-a"); assert.deepEqual(await vault.list("synthetic-a"), []); assert.equal(storage.keys.has("synthetic-a"), false); assert.deepEqual(await vault.list("synthetic-b"), [other]);
   await vault.save(makeDraft()); assert.equal((await vault.list("synthetic-a")).length, 1);
 });
+test("AT-22 an open tab uses a fresh key after another tab clears its profile", async () => {
+  const storage = new MemoryStorage();
+  const openTab = new ChildDraftVault(storage);
+  await openTab.save(makeDraft());
+  await new ChildDraftVault(storage).clear("synthetic-a");
+  const freshDraft = makeDraft({ answer: "green_leaves" });
+  await openTab.save(freshDraft);
+  assert.deepEqual(await openTab.list("synthetic-a"), [freshDraft]);
+});
 test("EX-04 withdrawn drafts send zero bytes and do not even request a permit", async () => {
   const sync = new ChildDraftSync("synthetic-a"); let prepares = 0; let sends = 0;
   const transport: ChildSyncTransport = { prepare: async () => { prepares++; return { synthetic: true, allowed: true }; }, send: async draft => { sends++; return { synthetic: true, status: "received", draftId: draft.id, receiptId: "demo-receipt" }; } };

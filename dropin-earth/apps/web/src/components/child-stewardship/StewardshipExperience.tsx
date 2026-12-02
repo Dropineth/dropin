@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CHILD_DRAFT_SCHEMA, ChildDraftSync, ChildDraftVault, IndexedChildDraftStorage, type ChildDraft, type ChildDemoSession, type ObservationChoice } from "@/lib/child-stewardship-offline";
 import { ChildDemoApi, type DraftAuthorizationProposal } from "@/lib/child-stewardship-api";
 import { stewardshipScreens, type StewardshipScreenId } from "@/lib/child-stewardship-screens";
@@ -82,8 +82,26 @@ export function StewardshipExperience({ apiBase = process.env.NEXT_PUBLIC_DROPIN
   const api = useRef<ChildDemoApi | null>(null);
   const savingDraft = useRef<ChildDraft | null>(null);
   const currentPageDrafts = useRef(new Set<string>());
+  const practiceRevision = useRef(0);
+  const clearNotifications = useRef<BroadcastChannel | null>(null);
   const selection = stewardshipScreens.find(item => item[0] === screen)!;
   const observationId = Object.values(received).at(-1);
+  const resetPractice = useCallback(() => {
+    practiceRevision.current++;
+    savingDraft.current = null;
+    currentPageDrafts.current.clear();
+    pendingCancellation.current = null;
+    pendingAuthority.current?.abort();
+    api.current?.close();
+    api.current = null;
+    setDrafts([]); setReceived({}); setConnected(false); setResumeAvailable(false);
+    setPrivacyRequest(null); setPrivacyExport(null); setCurrentApprovals({});
+    setAuthorizationProposal(null); setAuthorizationChoice(false);
+    setLearning(false); setUpload(false); setPermissionCheck(false);
+    setWithdrawalRequested(false); setWithdrawalServer("none"); setWithdrawalLocal("none");
+    setLocalReviewed(false); setServerReviewed(false); setChallenge(""); setChallengeReason("wrong_time");
+    setAgeBand("9-12"); setAnswer("not_sure"); setQuestion("");
+  }, []);
   useEffect(() => {
     try { vault.current = new ChildDraftVault(new IndexedChildDraftStorage()); setStorageReady(true); }
     catch { setMessage("这个浏览器暂时不能安全保存草稿。你仍然可以阅读，但请不要依赖草稿恢复。"); }
@@ -92,10 +110,26 @@ export function StewardshipExperience({ apiBase = process.env.NEXT_PUBLIC_DROPIN
   useEffect(() => {
     if (!storageReady || !vault.current) return;
     let active = true;
-    void vault.current.loadSession(profile).then(session => { if (active) setResumeAvailable(Boolean(session)); }).catch(() => { if (active) setResumeAvailable(false); });
-    void vault.current.list(profile).then(result => { if (active) setDrafts(result); }).catch(() => { if (active) setMessage("暂时读不到本机草稿。还不能确认它们被清除或发送，请保留设备后再试。"); });
+    const revision = practiceRevision.current;
+    const isCurrent = () => active && revision === practiceRevision.current;
+    void vault.current.loadSession(profile).then(session => { if (isCurrent()) setResumeAvailable(Boolean(session)); }).catch(() => { if (isCurrent()) setResumeAvailable(false); });
+    void vault.current.list(profile).then(result => { if (isCurrent()) setDrafts(result); }).catch(() => { if (isCurrent()) setMessage("暂时读不到本机草稿。还不能确认它们被清除或发送，请保留设备后再试。"); });
     return () => { active = false; };
   }, [profile, storageReady]);
+  useEffect(() => {
+    if (typeof BroadcastChannel !== "function") return;
+    let channel: BroadcastChannel;
+    try { channel = new BroadcastChannel("canopyproof-child-synthetic-clear"); }
+    catch { return; }
+    clearNotifications.current = channel;
+    channel.onmessage = event => {
+      if (event.data !== profile) return;
+      sync.current.withdraw();
+      resetPractice();
+      setMessage("另一个标签页清除了这个练习角色在本机的草稿。本页也已关闭该角色的练习记录。");
+    };
+    return () => { clearNotifications.current = null; channel.close(); };
+  }, [profile, resetPractice]);
   function storedEpoch(value: ChildDraft["profile"]): number | null {
     try { const epoch = Number(localStorage.getItem(`cp-synthetic-epoch:${value}`) ?? 0); return Number.isSafeInteger(epoch) && epoch >= 0 ? epoch : null; } catch { return null; }
   }
@@ -124,27 +158,33 @@ export function StewardshipExperience({ apiBase = process.env.NEXT_PUBLIC_DROPIN
     pendingAuthority.current?.abort(); api.current?.clearUploadAuthorizations();
     sync.current.withdraw();
     setResumeAvailable(false);
-    if (!preserveTicket) void vault.current?.forgetSession(profile).catch(() => setMessage("本页已停止发送，但下次恢复用的凭据还没有确认清除。如果它仍可使用、服务也没有确认撤回，重新打开时可能记不住这次停止选择。请保持页面打开并重试，暂时不要交出共享设备。"));
+    const revision = practiceRevision.current;
+    if (!preserveTicket) void vault.current?.forgetSession(profile).catch(() => {
+      if (revision === practiceRevision.current) setMessage("本页已停止发送，但下次恢复用的凭据还没有确认清除。如果它仍可使用、服务也没有确认撤回，重新打开时可能记不住这次停止选择。请保持页面打开并重试，暂时不要交出共享设备。");
+    });
     try { localStorage.setItem(`cp-synthetic-epoch:${profile}`, String(sync.current.currentEpoch)); } catch { /* Local stop still applies; no persisted permission is ever granted. */ }
   }
   function stop() {
     revokeLocal(true); setLearning(false); setUpload(false); setPermissionCheck(false);
     setWithdrawalRequested(true); setWithdrawalServer("pending"); setWithdrawalLocal("pending");
     go("S26"); setMessage("已经请求暂停，本页立即停止新的发送。在线确认和本机清理的结果会分别显示。");
+    const revision = practiceRevision.current;
+    const isCurrent = () => revision === practiceRevision.current;
     void (async () => {
       try {
-        if (connected && api.current) { await api.current.withdraw(); setWithdrawalServer("consent"); }
+        if (connected && api.current) { await api.current.withdraw(); if (isCurrent()) setWithdrawalServer("consent"); }
         else {
           const ticket = pendingCancellation.current ?? await vault.current?.loadSession(profile);
           if (!ticket) throw new Error("NO_CANCELLATION_PROOF");
-          pendingCancellation.current = ticket;
+          if (isCurrent()) pendingCancellation.current = ticket;
           const service = new ChildDemoApi(new URL(apiBase || window.location.origin, window.location.origin).href.replace(/\/$/, ""), fetch, profile === "synthetic-a" ? "demo-profile-a" : "demo-profile-b");
-          await service.cancelResume(ticket); pendingCancellation.current = null; setWithdrawalServer("ticket");
+          await service.cancelResume(ticket);
+          if (isCurrent()) { pendingCancellation.current = null; setWithdrawalServer("ticket"); }
         }
-      } catch { setWithdrawalServer("unknown"); }
+      } catch { if (isCurrent()) setWithdrawalServer("unknown"); }
       finally {
-        if (!vault.current) setWithdrawalLocal("unknown");
-        else { try { await vault.current.forgetSession(profile); setWithdrawalLocal("cleared"); } catch { setWithdrawalLocal("unknown"); } }
+        const cleared = await vault.current?.forgetSession(profile).then(() => true, () => false);
+        if (isCurrent()) setWithdrawalLocal(cleared ? "cleared" : "unknown");
       }
     })();
   }
@@ -161,16 +201,20 @@ export function StewardshipExperience({ apiBase = process.env.NEXT_PUBLIC_DROPIN
   }
   async function saveDraft() {
     if (!learning || !permissionCheck || !vault.current) { setMessage("保存前，请先选择愿意进行这次练习。不选择也可以继续阅读。"); return; }
+    const revision = practiceRevision.current;
     setBusy(true);
     try {
       const draft: ChildDraft = savingDraft.current ?? { schema: CHILD_DRAFT_SCHEMA, id: crypto.randomUUID(), profile, task: "synthetic-indoor-comparison", answer, source: "synthetic_reference", createdAt: new Date().toISOString(), consentEpoch: sync.current.currentEpoch, submissionVersion: null, serverBinding: null };
       const boundDraft = connected && api.current ? api.current.bindDraft(draft, true) : draft;
       savingDraft.current = boundDraft;
       await vault.current.save(boundDraft);
+      const updatedDrafts = await vault.current.list(profile);
+      if (revision !== practiceRevision.current) return;
+      if (!updatedDrafts.some(item => item.id === boundDraft.id)) throw new Error("DRAFT_MISSING_AFTER_SAVE");
       currentPageDrafts.current.add(draft.id);
-      setDrafts(await vault.current.list(profile)); savingDraft.current = null;
+      setDrafts(updatedDrafts); savingDraft.current = null;
       go("S15"); setMessage("草稿已加密保存在这个浏览器中，还没有发送。");
-    } catch { setMessage("保存还没有确认成功。可以留在这页稍后重试，也可以放弃这次记录。"); }
+    } catch { if (revision === practiceRevision.current) setMessage("保存还没有确认成功。可以留在这页稍后重试，也可以放弃这次记录。"); }
     finally { setBusy(false); }
   }
   async function connect() {
@@ -227,6 +271,7 @@ export function StewardshipExperience({ apiBase = process.env.NEXT_PUBLIC_DROPIN
     const startingEpoch = sync.current.currentEpoch;
     try {
       const bound = await api.current.prepareDraft(draft, currentPageDrafts.current.has(draft.id));
+      if (sync.current.currentEpoch !== startingEpoch) throw new Error("CONSENT_WITHDRAWN");
       if (bound !== draft) {
         if (!vault.current) throw new Error("LOCAL_STORAGE_UNAVAILABLE");
         await vault.current.save(bound); setDrafts(previous => previous.map(item => item.id === bound.id ? bound : item));
@@ -251,9 +296,11 @@ export function StewardshipExperience({ apiBase = process.env.NEXT_PUBLIC_DROPIN
   }
   async function sendDraft(draft: ChildDraft) {
     if (!api.current || !connected || !currentApprovals[draft.id]) { setMessage("这份草稿还没有本次页面的发送许可。它仍在本机，请先核对内容和用途，再明确选择。"); return; }
+    const startingEpoch = sync.current.currentEpoch;
     setBusy(true);
     try {
       const bound = await api.current.prepareDraft(draft, currentPageDrafts.current.has(draft.id));
+      if (sync.current.currentEpoch !== startingEpoch) throw new Error("CONSENT_WITHDRAWN");
       if (bound !== draft) {
         if (!vault.current) throw new Error("LOCAL_STORAGE_UNAVAILABLE");
         await vault.current.save(bound);
@@ -269,19 +316,24 @@ export function StewardshipExperience({ apiBase = process.env.NEXT_PUBLIC_DROPIN
   }
   async function review() {
     if (!observationId || !api.current || !connected) { setLocalReviewed(true); setMessage("这是本页的练习反馈：插画可以用来学习，却不足以确认真实树木存活。没有真人审核，也没有出具真实证明。"); return; }
+    const revision = practiceRevision.current;
     setBusy(true);
     try {
       await api.current.command("reviewer", { type: "review-observation", observationId, decision: "insufficient_for_survival", reason: "synthetic_source" });
+      if (revision !== practiceRevision.current) return;
       await api.current.command("reviewer", { type: "grant-contribution", observationId, policyVersion: "child-learning-demo-v1" });
+      if (revision !== practiceRevision.current) return;
       setServerReviewed(true); setMessage("演示服务记录了练习反馈，仍不足以确认真实树木存活。切换演示角色不等于独立真人审核。");
     } catch { setMessage("还没有确认全部反馈步骤完成。需要再核对服务记录；这不是现实中的核查通过。"); }
     finally { setBusy(false); }
   }
   async function openChallenge() {
     if (!observationId || !api.current || !connected) { setChallenge("仅在本页练习，尚未发送"); go("S24"); return; }
+    const revision = practiceRevision.current;
     setBusy(true);
     try {
       const result = await api.current.command("child", { type: "open-dispute", profileId: api.current.profileId, targetId: observationId, reason: challengeReason });
+      if (revision !== practiceRevision.current) return;
       setChallenge(`演示服务接收编号：${result.id}。这是练习记录，没有真实保护团队接单。`); go("S24");
     } catch { setMessage("没有收到这次问题练习的接收确认，发送结果未知。真实安全问题请找可信的大人。"); }
     finally { setBusy(false); }
@@ -289,15 +341,25 @@ export function StewardshipExperience({ apiBase = process.env.NEXT_PUBLIC_DROPIN
   async function requestPrivacy(kind: "export_learning" | "delete_learning") {
     if (!api.current || !connected || busy) return;
     if (kind === "delete_learning") { revokeLocal(); setLearning(false); setUpload(false); setPermissionCheck(false); }
+    const revision = practiceRevision.current;
     setBusy(true); setPrivacyExport(null);
-    try { const result = await api.current.command("guardian", { type: "request-privacy", profileId: api.current.profileId, kind }); setPrivacyRequest(result.id); setMessage("演示服务已收到这次资料请求，正在排队处理。还没有确认删除任何副本，可以继续查询状态。"); }
+    try {
+      const result = await api.current.command("guardian", { type: "request-privacy", profileId: api.current.profileId, kind });
+      if (revision !== practiceRevision.current) return;
+      setPrivacyRequest(result.id); setMessage("演示服务已收到这次资料请求，正在排队处理。还没有确认删除任何副本，可以继续查询状态。");
+    }
     catch { setMessage("没有收到资料请求的确认，处理结果未知。本页仍然保持停止发送。"); }
     finally { setBusy(false); }
   }
   async function checkPrivacy() {
     if (!api.current || !privacyRequest || busy) return;
+    const revision = practiceRevision.current;
     setBusy(true); setPrivacyExport(null);
-    try { const result = await api.current.privacyStatus(privacyRequest); setPrivacyExport(result.export ?? null); setMessage(result.export ? "练习资料已准备好下载，只包含当前虚构角色的一般学习记录。" : "已查询请求状态，但还没有确认所有副本已删除。处理可能仍在排队；访问限制和必要的保留要求继续适用。"); }
+    try {
+      const result = await api.current.privacyStatus(privacyRequest);
+      if (revision !== practiceRevision.current) return;
+      setPrivacyExport(result.export ?? null); setMessage(result.export ? "练习资料已准备好下载，只包含当前虚构角色的一般学习记录。" : "已查询请求状态，但还没有确认所有副本已删除。处理可能仍在排队；访问限制和必要的保留要求继续适用。");
+    }
     catch { setMessage("暂时无法查询资料请求，不能确认处理完成或内容已删除。"); }
     finally { setBusy(false); }
   }
@@ -316,15 +378,20 @@ export function StewardshipExperience({ apiBase = process.env.NEXT_PUBLIC_DROPIN
     revokeLocal(); setLearning(false); setUpload(false); setPermissionCheck(false);
     if (!vault.current) { setMessage("暂时无法使用本机存储，清除还没有确认成功。"); return; }
     setBusy(true);
-    try { await vault.current?.clear(profile); setResumeAvailable(false); api.current?.close(); setConnected(false); setDrafts([]); setMessage("当前虚构角色在这个浏览器里的草稿和加密密钥已清除。此操作没有删除服务记录、其他角色或其他设备上的内容。"); }
+    try {
+      await vault.current.clear(profile);
+      resetPractice();
+      try { clearNotifications.current?.postMessage(profile); }
+      catch { /* The local transaction already finished independently of tab notification. */ }
+      setMessage("当前虚构角色在这个浏览器里的草稿和加密密钥已清除。此操作没有删除服务记录、其他角色或其他设备上的内容。");
+    }
     catch { setMessage("清除还没有确认完成。请重试，并先不要把共享设备交给下一位使用者。"); }
     finally { setBusy(false); }
   }
   function changeProfile(value: ChildDraft["profile"]) {
-    if (busy) return;
-    revokeLocal(); pendingCancellation.current = null; setWithdrawalRequested(false); setWithdrawalServer("none"); setWithdrawalLocal("none"); api.current?.close(); api.current = null;
-    sync.current = new ChildDraftSync(value, storedEpoch(value) ?? 0); setProfile(value); setDrafts([]); setReceived({});
-    setConnected(false); setPrivacyRequest(null); setPrivacyExport(null); setResumeAvailable(false); setLearning(false); setUpload(false); setPermissionCheck(false); setLocalReviewed(false); setServerReviewed(false); setChallenge(""); savingDraft.current = null;
+    if (busy || value === profile) return;
+    revokeLocal(); resetPractice(); setMessage("");
+    sync.current = new ChildDraftSync(value, storedEpoch(value) ?? 0); setProfile(value);
   }
   const button = (label: string, next: StewardshipScreenId) => <button className={styles.primary} onClick={() => go(next)}>{label}</button>;
   const learningRecord = localReviewed || serverReviewed;

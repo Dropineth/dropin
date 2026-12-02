@@ -3,6 +3,7 @@
 import {
   canopyProofPublicExplorerErrorSchema,
   canopyProofPublicExplorerProjectResponseSchema,
+  canopyProofPublicProjectIdSchema,
   type CanopyProofPublicExplorerProjectResponse,
 } from "@dropin/schemas/canopyproof-public-explorer";
 import Link from "next/link";
@@ -16,8 +17,6 @@ function useExplorerCopy() {
   const locale = useContext(ExplorerLanguage);
   return (en: string, zh: string) => locale === "zh" ? zh : en;
 }
-
-const publicProjectIdPattern = /^cp_public_project_[a-f0-9]{24}$/;
 
 type ExplorerErrorCode =
   | "CANOPYPROOF_PUBLIC_EXPLORER_NOT_FOUND"
@@ -57,7 +56,7 @@ export function PublicExplorer({ initialPublicProjectId, locale = "en" }: Public
       return;
     }
     setQuery(initialPublicProjectId);
-    if (!publicProjectIdPattern.test(initialPublicProjectId)) {
+    if (!canopyProofPublicProjectIdSchema.safeParse(initialPublicProjectId).success) {
       setView({ kind: "unavailable", code: "CANOPYPROOF_PUBLIC_EXPLORER_REQUEST_INVALID" });
       return;
     }
@@ -73,7 +72,7 @@ export function PublicExplorer({ initialPublicProjectId, locale = "en" }: Public
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const publicProjectId = query.trim();
-    if (!publicProjectIdPattern.test(publicProjectId)) {
+    if (!canopyProofPublicProjectIdSchema.safeParse(publicProjectId).success) {
       setValidationMessage(t("Copy the complete project ID exactly as it appears in the public record.", "请完整复制公开记录中的项目编号，不要修改。"));
       return;
     }
@@ -146,6 +145,11 @@ export function PublicExplorer({ initialPublicProjectId, locale = "en" }: Public
         {view.kind === "unavailable" ? <UnavailableState code={view.code} /> : null}
         {view.kind === "ready" ? <ProjectPublication response={view.response} /> : null}
       </div>
+      <nav aria-label={t("Explore environmental evidence", "探索环境证据")} className="mx-auto flex w-full max-w-7xl flex-wrap gap-x-6 border-t border-zinc-800 px-5 py-4 text-sm sm:px-8">
+        <Link className="py-3 underline underline-offset-4" href={locale === "zh" ? "/zh/earth" : "/earth"}>{t("Explore Earth", "探索地球")}</Link>
+        <Link className="py-3 underline underline-offset-4" href={locale === "zh" ? "/zh/evidence" : "/evidence"}>{t("Evidence and sources", "证据与数据来源")}</Link>
+        <Link className="py-3 underline underline-offset-4" href={locale === "zh" ? "/ecology?lang=zh#methodology" : "/ecology#methodology"}>{t("Review methods", "了解审核方法")}</Link>
+      </nav>
     </main></ExplorerLanguage.Provider>
   );
 }

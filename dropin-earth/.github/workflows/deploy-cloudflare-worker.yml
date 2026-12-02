@@ -58,11 +58,14 @@ jobs:
 
       - name: Verify production dispatch and release approval artifact
         working-directory: dropin-earth
+        env:
+          DEPLOY_CONFIRMATION: ${{ inputs.deploy_confirm }}
+          PHASE_CONFIRMATION: ${{ inputs.phase_confirm }}
         run: |
           set -euo pipefail
 
-          test "${{ inputs.deploy_confirm }}" = "canopyproof.org"
-          test "${{ inputs.phase_confirm }}" = "mainnet-production"
+          test "$DEPLOY_CONFIRMATION" = "canopyproof.org"
+          test "$PHASE_CONFIRMATION" = "mainnet-production"
 
           case "$REQUESTED_TARGET_SHA" in
             [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;

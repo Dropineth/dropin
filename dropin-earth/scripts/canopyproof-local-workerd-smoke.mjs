@@ -14,6 +14,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const WORKERD_ROUTE_CHECKS = Object.freeze([
   ["/", 200],
+  ["/earth", 200],
+  ["/zh/earth", 200],
+  ["/evidence", 200],
+  ["/zh/evidence", 200],
+  ["/life/agents", 200],
+  ["/en/life/agents", 200],
   ["/dashboard/global", 200],
   ["/explorer", 200],
   ["/governance", 200],
@@ -29,6 +35,15 @@ export const WORKERD_ROUTE_CHECKS = Object.freeze([
   ["/icon.jpg", 200],
   ["/apple-touch-icon.jpg", 200],
   ["/icon.svg", 404],
+]);
+
+const routeMarkers = new Map([
+  ["/earth", ['lang="en"', 'id="grid"']],
+  ["/zh/earth", ['lang="zh-CN"', 'id="grid"']],
+  ["/evidence", ['lang="en"', 'id="planetary-sources"']],
+  ["/zh/evidence", ['lang="zh-CN"', 'id="planetary-sources"']],
+  ["/life/agents", ['lang="zh-CN"', 'id="collaboration-demo"', 'data-collaboration-scale=']],
+  ["/en/life/agents", ['lang="en"', 'id="collaboration-demo"', 'data-collaboration-scale=']],
 ]);
 
 const rawCoordinatePatterns = Object.freeze([
@@ -69,6 +84,9 @@ export async function validateWorkerdResponse(path, response, { preview = false 
   }
 
   const body = await response.text();
+  for (const marker of routeMarkers.get(path) ?? []) {
+    if (!body.includes(marker)) throw new Error(`Workerd route ${path} is missing the expected marker ${marker}.`);
+  }
   if (path === "/" && !/CanopyProof/iu.test(body)) {
     throw new Error("Workerd homepage does not contain CanopyProof HTML.");
   }
@@ -85,6 +103,12 @@ export async function validateWorkerdResponse(path, response, { preview = false 
   if (path === "/sitemap.xml" && !preview) {
     for (const requiredPath of [
       "/",
+      "/earth",
+      "/zh/earth",
+      "/evidence",
+      "/zh/evidence",
+      "/life/agents",
+      "/en/life/agents",
       "/dashboard/global",
       "/explorer",
       "/governance",

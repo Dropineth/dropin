@@ -11,6 +11,8 @@ import {
   type PlanetaryLocale,
   type PlanetaryView,
 } from "@/data/planetary-reference";
+import type { GridPoint } from "@/data/planetary-grid";
+import { EarthGrid } from "./EarthGrid";
 import { ReferenceGlobe } from "./ReferenceGlobe";
 import styles from "./ReferencePanels.module.css";
 
@@ -27,13 +29,14 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function EarthPanel({ locale }: LocalizedProps) {
   const [region, setRegion] = useState<"geography" | "life">("geography");
+  const [selectedPoint, setSelectedPoint] = useState<GridPoint | null>(null);
   const t = (en: string, zh: string) => locale === "zh" ? zh : en;
   const life = region === "life";
   return <>
     <div className={styles.earthGrid}>
       <section className={`${styles.card} ${styles.globeCard}`} aria-label={t("Explore the globe", "探索地球")}>
         <div className={styles.cardTop}><span className={styles.eyebrow}>{t("PLACES IN CONTEXT", "了解地区背景")}</span><span className={styles.smallTag}>WGS84</span></div>
-        <ReferenceGlobe locale={locale} compact />
+        <ReferenceGlobe locale={locale} compact selectedPoint={selectedPoint} onSelect={setSelectedPoint} />
         <div className={styles.segmented} role="group" aria-label={t("Choose a place to explore", "选择要了解的地区")}>
           <button type="button" aria-pressed={!life} aria-controls="reference-place" onClick={() => setRegion("geography")}>{t("Côte d’Ivoire example", "科特迪瓦示例")}</button>
           <button type="button" aria-pressed={life} aria-controls="reference-place" className={styles.lifeToggle} onClick={() => setRegion("life")}>{t("Life++HERE community plan", "Life++HERE 社区规划")}</button>
@@ -61,6 +64,7 @@ function EarthPanel({ locale }: LocalizedProps) {
       <ol>{[t("Region", "区域"), t("Parcel", "地块"), t("Observation", "观察"), t("Record", "记录")].map((label, index) => <li key={label}><span>0{index + 1}</span>{label}</li>)}</ol>
       <p>{t("This is an example of how records can be organised. No live project records are connected to this map.", "以上展示记录的组织方式。目前地图尚未接入真实项目记录。")}</p>
     </div>}
+    <EarthGrid locale={locale} selectedPoint={selectedPoint} />
   </>;
 }
 

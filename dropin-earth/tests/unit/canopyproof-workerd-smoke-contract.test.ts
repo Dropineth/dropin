@@ -8,7 +8,7 @@ import {
 } from "../../scripts/canopyproof-local-workerd-smoke.mjs";
 
 test("local workerd smoke owns all public routes and the removed SVG boundary", () => {
-  assert.equal(WORKERD_ROUTE_CHECKS.length, 16);
+  assert.equal(WORKERD_ROUTE_CHECKS.length, 22);
   assert.deepEqual(WORKERD_ROUTE_CHECKS.at(-1), ["/icon.svg", 404]);
   assert.equal(
     WORKERD_ROUTE_CHECKS.some(
@@ -22,6 +22,12 @@ test("local workerd smoke owns all public routes and the removed SVG boundary", 
     ),
     true,
   );
+});
+
+test("Earth workerd smoke requires the localized grid, not a generic success page", async () => {
+  await assert.rejects(validateWorkerdResponse("/zh/earth", new Response('<html lang="en"><section id="grid"></section></html>')), /expected marker/);
+  await assert.rejects(validateWorkerdResponse("/zh/earth", new Response('<html lang="zh-CN"><main>OK</main></html>')), /expected marker/);
+  await validateWorkerdResponse("/zh/earth", new Response('<html lang="zh-CN"><section id="grid"></section></html>'));
 });
 
 test("stewardship smoke rejects a generic success page or missing synthetic disclosure", async () => {

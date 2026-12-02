@@ -32,9 +32,10 @@
     "@dropin/ui": "file:../../packages/ui",
     "@react-three/drei": "^10.7.6",
     "@react-three/fiber": "^9.4.0",
+    "h3-js": "4.5.0",
     "leaflet": "^1.9.4",
     "maplibre-gl": "6.4.1",
-    "next": "15.5.28",
+    "next": "15.5.29",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-leaflet": "^5.0.0",
@@ -62,7 +63,7 @@
       "esbuild": "0.28.1"
     },
     "miniflare": {
-      "ws": "8.21.0"
+      "ws": "8.23.0"
     }
   }
 }

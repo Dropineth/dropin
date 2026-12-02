@@ -5,6 +5,21 @@ import { join } from "node:path";
 import test from "node:test";
 import { parse } from "yaml";
 
+test("legacy workflow reads its deployment confirmations as data", () => {
+  const workflow = parse(readFileSync(join(process.cwd(), "../.github/workflows/deploy-cloudflare-worker.yml"), "utf8")) as {
+    jobs: Record<string, { steps: Array<{ name: string; run?: string; env?: Record<string, string> }> }>;
+  };
+  const step = workflow.jobs["deploy-web"].steps.find(({ name }) => name === "Verify production dispatch and release approval artifact");
+  assert.ok(step?.run);
+  assert.equal(step.env?.DEPLOY_CONFIRMATION, "${{ inputs.deploy_confirm }}");
+  assert.equal(step.env?.PHASE_CONFIRMATION, "${{ inputs.phase_confirm }}");
+  assert.doesNotMatch(step.run, /\$\{\{/);
+  assert.match(step.run, /test "\$DEPLOY_CONFIRMATION" = "canopyproof\.org"/);
+  assert.match(step.run, /test "\$PHASE_CONFIRMATION" = "mainnet-production"/);
+  const syntax = spawnSync("bash", ["-n"], { input: step.run, encoding: "utf8" });
+  assert.equal(syntax.status, 0, syntax.stderr);
+});
+
 test("production release is manual, exact-SHA, protected and confined to the existing web Worker", () => {
   const workflow = readFileSync(join(process.cwd(), "..", ".github/workflows/deploy-canopyproof.yml"), "utf8");
   const parsed = parse(workflow) as { on: Record<string, { inputs?: Record<string, { required: boolean }> }>; jobs: Record<string, { if: string; environment?: string; steps: Array<{ run?: string; env?: Record<string, string> }> }> };
