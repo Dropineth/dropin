@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { hashJson } from "@dropin/crypto";
 import { Hono } from "hono";
+import { reviewCanopyProofMobileOrder } from
+  "../../services/api/src/domain/canopyproof/mobile-evidence-order-review.js";
 import type {
   CanopyProofMobileEvidenceBindingRequest,
   CanopyProofMobileEvidenceServerBinding,
@@ -82,6 +84,82 @@ const capture = {
   exifHash: hashC,
   notes: "Sensitive household landmark near the restoration plot.",
 };
+
+test("mobile order review binds two drafts to one delivery without turning replay into consent", async () => {
+  const fixture = createAuthorityFixture();
+  const { source, repository, service } = fixture;
+  const { consent, device, custody } = source;
+  const at = fixedNow.toISOString();
+  const orderRoot = consent.evidenceHash;
+  const deliveryRoot = hashJson({ kind: "offline-delivery" });
+  const consentReceiptRoot = consent.receiptRoot;
+  const link = hashJson(["lifepp/ds/portal/delivery/v1", orderRoot, consentReceiptRoot, deliveryRoot]);
+  const requests: CanopyProofMobileEvidenceBindingRequest[] = [];
+  const transport = authorityTransport(service, {
+    onBindingRequest: (request) => { requests.push(structuredClone(request)); },
+  });
+  const itemRoots: string[] = [];
+  for (const mediaHash of [hashA, hashB]) {
+    const { vault } = createVault();
+    const draft = await vault.queueCapture({ ...capture, mediaHash, notes: "offline:order:" + link });
+    const client = new CanopyProofMobileEvidenceSyncCoordinator({
+      vault, transport, enabled: true, crypto: globalThis.crypto, now: () => fixedNow,
+    });
+    const result = await client.syncOne(draft.id, fixture.prerequisites());
+    assert.ok(result.acknowledgement);
+    itemRoots.push(result.acknowledgement.itemRoot);
+  }
+
+  const pins = { orderRoot, deliveryRoot, consentReceiptRoot, itemRoots };
+  const authority = () => ({
+    actor: source.actorAuthority,
+    project: projectProfile(),
+    consent,
+    consentProjection: custody.projectConsentReceipt(consent.id, at),
+    device,
+    deviceProjection: custody.projectDeviceAttestation(device.id, at),
+  });
+  const snapshot = structuredClone(repository.snapshot);
+  const review = (inputs: unknown[], expected = pins) =>
+    reviewCanopyProofMobileOrder(expected, inputs, actor, authority(), repository.snapshot);
+  const [first, second] = requests;
+  assert.ok(first && second);
+  const result = review(requests);
+  assert.deepEqual(result, {
+    deliveryLink: link,
+    evidenceCount: 2,
+    reviewRoot: hashJson(["lifepp/ds/portal/mobile-review/v1", link, [...itemRoots].sort()]),
+    humanReviewRequired: true,
+    finalVerification: false,
+    executionAuthorized: false,
+  });
+  assert.deepEqual(review([second, first, second], { ...pins, itemRoots: [...itemRoots].reverse() }), result);
+  assert.throws(() => review([first], { ...pins, itemRoots: itemRoots.slice(0, 1) }));
+  assert.throws(() => review([first, first]));
+  assert.throws(() => review([...requests, { ...first, queuedAt: "2026-07-17T03:00:01.000Z" }]));
+  assert.throws(() => review(Array(129).fill(first)));
+  assert.throws(() => review(requests, { ...pins, itemRoots: [...itemRoots, ...itemRoots] }));
+  assert.throws(() => review(requests, { ...pins, itemRoots: [hashA, hashB] }));
+  for (const field of ["orderRoot", "deliveryRoot", "consentReceiptRoot"]) {
+    assert.throws(() => review(requests, { ...pins, [field]: hashC }));
+  }
+  const unrelated = { ...first.capture, notesHash: hashC };
+  const changedMedia = { ...first.capture, mediaHash: hashC };
+  for (const altered of [unrelated, changedMedia]) {
+    const replacement = { ...first, capture: altered, syncPayloadHash: serverSyncPayloadHash(altered) };
+    assert.throws(() => review([first, second, replacement]));
+    assert.throws(() => review([replacement, second]));
+  }
+  assert.throws(() => reviewCanopyProofMobileOrder(pins, requests, { ...actor, id: "other" }, authority(), snapshot));
+  assert.throws(() => reviewCanopyProofMobileOrder(pins, requests, actor, authority(), {
+    ...snapshot, items: snapshot.items.slice(1),
+  }));
+  custody.revokeConsentReceipt(consent.id, { reason: "Review complete", revokedAt: at }, source.actorAuthority);
+  assert.throws(() => review(requests), (error) =>
+    assertAuthorityError(error, "CANOPYPROOF_MOBILE_SYNC_CONSENT_INACTIVE", 403));
+  assert.deepEqual(repository.snapshot, snapshot);
+  assert.equal(source.atomicRegistrationAttempts, 2);
+});
 
 test("mobile sync deterministically binds, reconciles, and acknowledges without transmitting raw notes", async () => {
   const fixture = createAuthorityFixture();
