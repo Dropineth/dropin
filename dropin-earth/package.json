@@ -140,7 +140,7 @@
     },
     "esbuild": "0.28.1",
     "glob": "14.0.6",
-    "minimatch": "11.0.8",
+    "minimatch": "11.0.13",
     "@opennextjs/aws": {
       "esbuild": "0.28.1"
     },
@@ -193,7 +193,7 @@
     "qs": "6.16.1",
     "undici": "7.30.1",
     "zod": "4.6.6",
-    "cross-spawn": "7.1.0",
+    "cross-spawn": "7.1.2",
     "effect": "3.22.1",
     "terser": "5.51.3",
     "fast-xml-parser": "5.12.1"
