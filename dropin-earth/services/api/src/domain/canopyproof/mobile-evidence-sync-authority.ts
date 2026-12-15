@@ -163,7 +163,7 @@ export class CanopyProofMobileEvidenceSyncAuthorityService {
     assertSyncPayloadHash(request);
     const evaluatedAt = canonicalNow(this.now);
     const authority = await this.source.registerMobileEvidenceWithAuthority(
-      evidenceRegistrationInput(request),
+      mobileEvidenceRegistrationInput(request),
       {
         actor,
         projectId: request.capture.projectId,
@@ -363,7 +363,7 @@ export function mobileEvidenceClientBatchId(clientRecordId: string, idempotencyK
   return `cp_mobile_evidence_batch_${identityHash.slice(0, 32)}`;
 }
 
-function evidenceRegistrationInput(request: CanopyProofMobileEvidenceBindingRequest) {
+export function mobileEvidenceRegistrationInput(request: CanopyProofMobileEvidenceBindingRequest) {
   const capture = request.capture;
   return {
     projectId: capture.projectId,
