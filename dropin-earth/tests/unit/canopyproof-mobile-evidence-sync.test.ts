@@ -4,6 +4,8 @@ import { hashJson } from "@dropin/crypto";
 import { Hono } from "hono";
 import { reviewCanopyProofMobileOrder } from
   "../../services/api/src/domain/canopyproof/mobile-evidence-order-review.js";
+import { canopyProofMobileFixtureOrder, reviewCanopyProofMobileOrderContinuity } from
+  "../../services/api/src/domain/canopyproof/mobile-evidence-order-continuity.js";
 import type {
   CanopyProofMobileEvidenceBindingRequest,
   CanopyProofMobileEvidenceServerBinding,
@@ -159,6 +161,131 @@ test("mobile order review binds two drafts to one delivery without turning repla
     assertAuthorityError(error, "CANOPYPROOF_MOBILE_SYNC_CONSENT_INACTIVE", 403));
   assert.deepEqual(repository.snapshot, snapshot);
   assert.equal(source.atomicRegistrationAttempts, 2);
+});
+
+test("mobile continuity checks one consent across two device histories and the selected order slot", async () => {
+  const input = "u:6342d9f3ed478b7fd6c0965d627443f8c9cf0be16eded80fd605a7e13edbea55";
+  const other = "u:1df1bb3322080dd9af434a296591677009663be89caf183a2908fac77353ef04";
+  const order = {
+    parentRoot: "sha256:a140c27bb0cf4389fcdcfee5df399110746eb84c016757af590bd0da1a2495c2",
+    registryRoot: "sha256:b19c9658633e738986283ef717af4586575c8f882f4eecd56775bb880972a50d",
+    input,
+    registry: {
+      version: "lifepp.cai.fixture.uao-registry.v2", authority: "fixture:anchor", resourceId: "fixture:object",
+      holder: "shared:holder", action: "observe", audience: "ahin:private", unit: "read", capacity: "2", epoch: 1,
+      ancestors: ["u:4a9ce1d8411ec310b8078490ae68b0ae8d74f93b9fa06505f93e08b923e2a361"],
+      slots: [
+        { input, effectId: "fixture:object:slot:1", units: "1" },
+        { input: other, effectId: "fixture:object:slot:2", units: "1" },
+      ],
+    },
+  };
+  const { orderRoot, deliveryRoot, effectRoot } = canopyProofMobileFixtureOrder(order);
+  assert.equal(orderRoot, "f91c5b764484f15ca70832e606bdb29bc948f46d6dbe30acb06e10c90f722572");
+  assert.equal(deliveryRoot, "a60582a7c0295a843830bc440fd491eb5167669e9d98a161db89a7c97e4a8792");
+  assert.equal(effectRoot, "sha256:a2e985f1b84fde651c72878fe83e8950685e37c61a70e21e62d7a8e095491f43");
+  const source = new FakeAuthoritySource(orderRoot);
+  const { actorAuthority, custody, consent } = source;
+  const consentReceiptRoot = consent.receiptRoot;
+  const link = hashJson(["lifepp/ds/portal/delivery/v1", orderRoot, consentReceiptRoot, deliveryRoot]);
+  const evaluatedAt = fixedNow.toISOString();
+  async function sync(device: typeof source.device, mediaHash = hashJson(["field-photo", device.id]),
+    backend = source, repository = new FakeOfflineRepository()) {
+    const service = new CanopyProofMobileEvidenceSyncAuthorityService(backend, repository, () => fixedNow);
+    const requests: CanopyProofMobileEvidenceBindingRequest[] = [];
+    const transport = authorityTransport(service, {
+      onBindingRequest: (request) => { requests.push(structuredClone(request)); },
+    });
+    const { vault } = createVault();
+    const draft = await vault.queueCapture({
+      ...capture, deviceFingerprintHash: device.deviceFingerprintHash,
+      mediaHash, exifHash: hashJson(["exif", device.id]),
+      notes: "offline:order:" + link,
+    });
+    const client = new CanopyProofMobileEvidenceSyncCoordinator({
+      vault, transport, enabled: true, crypto: globalThis.crypto, now: () => fixedNow,
+    });
+    const result = await client.syncOne(draft.id, {
+      consentReceiptId: consent.id, deviceAttestationId: device.id, connectivity: "offline",
+    });
+    assert.ok(result.acknowledgement);
+    const pin = { attestationRoot: device.attestationRoot, itemRoots: [result.acknowledgement.itemRoot] };
+    const authority = {
+      actor: actorAuthority, project: projectProfile(), consent, device,
+      consentProjection: custody.projectConsentReceipt(consent.id, evaluatedAt),
+      deviceProjection: custody.projectDeviceAttestation(device.id, evaluatedAt),
+    };
+    return { repository, pin, view: { requests, authority, snapshot: repository.snapshot } };
+  }
+  const a = await sync(source.device), b = await sync(source.attest(hashJson("second-field-kit")));
+  const pins = {
+    order, orderRoot, deliveryRoot, consentReceiptRoot, evaluatedAt,
+    actorRoot: actorAuthority.authorityRoot, projectRoot: projectProfile().projectRoot, devices: [a.pin, b.pin],
+  };
+  const views = [a.view, b.view], before = structuredClone(views);
+  const review = (expected = pins, inputs = views) =>
+    reviewCanopyProofMobileOrderContinuity(expected, actor, custody.getAuthoritySnapshot(), inputs);
+  const result = review();
+  assert.equal(result.deviceCount, 2);
+  assert.equal(result.evidenceCount, 2);
+  assert.equal(result.effectRoot, effectRoot);
+  const pairs = pins.devices.map(({ attestationRoot, itemRoots }) =>
+    [attestationRoot, hashJson(["lifepp/ds/portal/mobile-review/v1", link, itemRoots])]).sort();
+  assert.equal(result.reviewRoot, hashJson([
+    "lifepp/ds/portal/continuity/v1", orderRoot, consentReceiptRoot, deliveryRoot, pins.actorRoot, pins.projectRoot,
+    evaluatedAt, pairs,
+  ]));
+  assert.deepEqual([result.humanReviewRequired, result.finalVerification, result.executionAuthorized,
+    result.retryAuthorized, result.productionAuthorized], [true, false, false, false, false]);
+  const replay = { ...a.view, requests: [...a.view.requests, ...a.view.requests] };
+  assert.deepEqual(review({ ...pins, devices: [b.pin, a.pin] }), result);
+  assert.deepEqual(review(pins, [b.view, replay]), result);
+  assert.throws(() => review(pins, [a.view]));
+  assert.throws(() => review(pins, [...views, b.view]));
+  assert.throws(() => review({ ...pins, devices: [a.pin] }, [a.view]));
+  assert.throws(() => review(pins, [a.view, { ...b.view, requests: a.view.requests }]));
+  assert.throws(() => review(pins, [a.view, { ...b.view, snapshot: a.view.snapshot }]));
+  const request = a.view.requests[0]!;
+  const altered = { ...request, queuedAt: "2026-07-17T02:01:00.000Z" };
+  assert.throws(() => review(pins, [{ ...a.view, requests: [altered] }, b.view]));
+  const project = { ...projectProfile(), regionId: "cp_mobile_sync_other_region" };
+  assert.throws(() => review(pins, views.map((view) =>
+    ({ ...view, authority: { ...view.authority, project } }))));
+  assert.throws(() => review({ ...pins, devices: [
+    { ...a.pin, itemRoots: b.pin.itemRoots }, { ...b.pin, itemRoots: a.pin.itemRoots },
+  ] }));
+  assert.throws(() => review({ ...pins, evaluatedAt: "2026-07-17T03:01:00.000Z" }));
+  for (const key of ["orderRoot", "deliveryRoot", "consentReceiptRoot", "actorRoot", "projectRoot"]) {
+    assert.throws(() => review({ ...pins, [key]: hashC }));
+  }
+  const moved = { ...order, input: other };
+  const second = canopyProofMobileFixtureOrder(moved);
+  assert.throws(() => review({ ...pins, order: moved, orderRoot: second.orderRoot, deliveryRoot: second.deliveryRoot }));
+
+  // Two individually valid registry histories can carry the same photo.
+  const isolated = new FakeAuthoritySource(orderRoot);
+  const duplicate = await sync(isolated.attest(b.view.authority.device.deviceFingerprintHash),
+    request.capture.mediaHash, isolated);
+  assert.deepEqual(isolated.custody.getAuthoritySnapshot(), custody.getAuthoritySnapshot());
+  assert.throws(() => review({ ...pins, devices: [a.pin, duplicate.pin] }, [a.view, duplicate.view]),
+    /media hash is already registered/);
+
+  const next = await sync(source.device, hashA, source, a.repository);
+  const extended = { ...next.view, requests: [...a.view.requests, ...next.view.requests] };
+  const device = { ...a.pin, itemRoots: [...a.pin.itemRoots, ...next.pin.itemRoots] };
+  const expanded = { ...pins, devices: [device, b.pin] };
+  const complete = review(expanded, [extended, b.view]);
+  assert.equal(complete.deviceCount, 2);
+  assert.equal(complete.evidenceCount, 3);
+  const { batches, items, streamEvents } = extended.snapshot;
+  const reordered = { streamEvents, batches: [...batches].reverse(), items: [...items].reverse() };
+  assert.deepEqual(review(expanded, [{ ...extended, snapshot: reordered }, b.view]), complete);
+
+  custody.revokeConsentReceipt(consent.id, { reason: "Review complete", revokedAt: evaluatedAt }, actorAuthority);
+  assert.ok(views.every((v) => v.authority.consentProjection.state === "active"));
+  assert.throws(() => review());
+  assert.deepEqual(views, before);
+  assert.equal(source.atomicRegistrationAttempts, 3);
 });
 
 test("mobile sync deterministically binds, reconciles, and acknowledges without transmitting raw notes", async () => {
@@ -849,34 +976,44 @@ class FakeAuthoritySource implements CanopyProofMobileEvidenceSyncAuthoritySourc
   readonly actorAuthority = actorSnapshot();
   readonly custody = new CanopyProofEvidenceCustodyAuthorityService();
   readonly evidence = new CanopyProofEvidenceRegistryService();
-  readonly consent = this.custody.recordConsentReceipt({
-    subjectId: actorId,
-    deviceFingerprintHash: hashB,
-    purposes: ["evidence_collection", "geolocation", "media_upload"],
-    lawfulBasis: "consent",
-    privacyMode: "restricted",
-    policyVersion: "mobile-sync-test-v1",
-    evidenceHash: hashJson({ kind: "mobile-sync-consent-evidence" }),
-    grantedAt: "2026-07-16T00:00:00.000Z",
-    expiresAt: "2027-07-16T00:00:00.000Z",
-    retentionDays: 365,
-  }, this.actorAuthority);
-  readonly device = this.custody.recordDeviceAttestation({
-    subjectId: actorId,
-    consentReceiptId: this.consent.id,
-    deviceFingerprintHash: hashB,
-    attestationType: "manual_field_kit",
-    provider: "manual_field_kit_registry",
-    providerKeyId: "mobile-sync-test-provider-key",
-    providerReceiptHash: hashJson({ kind: "mobile-sync-provider-receipt" }),
-    providerVerificationState: "modeled_only",
-    publicKeyHash: hashJson({ kind: "mobile-sync-public-key" }),
-    attestationHash: hashJson({ kind: "mobile-sync-device-attestation" }),
-    issuedAt: "2026-07-16T00:10:00.000Z",
-    expiresAt: "2027-07-16T00:10:00.000Z",
-    reputationScore: 75,
-    riskFlags: [],
-  }, this.actorAuthority);
+  readonly consent;
+  readonly device;
+
+  constructor(orderRoot?: string) {
+    // The order covers the subject across devices. Other tests pin one device at consent.
+    this.consent = this.custody.recordConsentReceipt({
+      subjectId: actorId,
+      ...(orderRoot ? {} : { deviceFingerprintHash: hashB }),
+      purposes: ["evidence_collection", "geolocation", "media_upload"],
+      lawfulBasis: "consent",
+      privacyMode: "restricted",
+      policyVersion: "mobile-sync-test-v1",
+      evidenceHash: orderRoot ?? hashJson({ kind: "mobile-sync-consent-evidence" }),
+      grantedAt: "2026-07-16T00:00:00.000Z",
+      expiresAt: "2027-07-16T00:00:00.000Z",
+      retentionDays: 365,
+    }, this.actorAuthority);
+    this.device = this.attest(hashB);
+  }
+
+  attest(deviceFingerprintHash: string) {
+    return this.custody.recordDeviceAttestation({
+      subjectId: actorId,
+      consentReceiptId: this.consent.id,
+      deviceFingerprintHash,
+      attestationType: "manual_field_kit",
+      provider: "manual_field_kit_registry",
+      providerKeyId: "mobile-sync-test-provider-key",
+      providerReceiptHash: hashJson({ kind: "mobile-sync-provider-receipt", deviceFingerprintHash }),
+      providerVerificationState: "modeled_only",
+      publicKeyHash: hashJson({ kind: "mobile-sync-public-key", deviceFingerprintHash }),
+      attestationHash: hashJson({ kind: "mobile-sync-device-attestation", deviceFingerprintHash }),
+      issuedAt: "2026-07-16T00:10:00.000Z",
+      expiresAt: "2027-07-16T00:10:00.000Z",
+      reputationScore: 75,
+      riskFlags: [],
+    }, this.actorAuthority);
+  }
   consentState: CanopyProofEvidenceConsentProjection["state"] = "active";
   atomicRegistrationAttempts = 0;
   beforeAtomicRegistration: (() => void) | undefined;
@@ -899,12 +1036,13 @@ class FakeAuthoritySource implements CanopyProofMobileEvidenceSyncAuthoritySourc
       requirements.actor.organizationId,
       requirements.evaluatedAt,
     );
+    const device = this.custody.getDeviceAttestation(requirements.deviceAttestationId);
     assertCanopyProofMobileEvidenceBindingAuthority({
       actor: this.actorAuthority,
       project: projectProfile(),
       consent: this.consent,
       consentProjection,
-      device: this.device,
+      device,
       deviceProjection,
     }, requirements);
     return {
@@ -915,7 +1053,7 @@ class FakeAuthoritySource implements CanopyProofMobileEvidenceSyncAuthoritySourc
         requirements.actor.role,
       ),
       consent: this.consent,
-      device: this.device,
+      device,
     };
   }
   async getEvidence(evidenceId: string) { return this.evidence.getEvidence(evidenceId); }
@@ -924,13 +1062,13 @@ class FakeAuthoritySource implements CanopyProofMobileEvidenceSyncAuthoritySourc
     const projection = this.custody.projectConsentReceipt(this.consent.id, evaluatedAt);
     return this.consentState === "active" ? projection : { ...projection, state: this.consentState };
   }
-  async getEvidenceDeviceAttestation() { return this.device; }
+  async getEvidenceDeviceAttestation(id: string) { return this.custody.getDeviceAttestation(id); }
   async getEvidenceEffectiveDeviceAttestationProjection(
-    _id: string,
+    id: string,
     _organizationId: string,
     evaluatedAt: string,
   ) {
-    return this.custody.projectDeviceAttestation(this.device.id, evaluatedAt);
+    return this.custody.projectDeviceAttestation(id, evaluatedAt);
   }
 }
 
