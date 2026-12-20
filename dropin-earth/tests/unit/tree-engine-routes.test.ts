@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 import { Hono } from "hono";
+// Use the same static app import as the rest of the API suite so V8 records one build per source.
+import { app } from "../../services/api/src/app.js";
 import type { CanopyProofAuthorizationBinding as Binding } from "../../services/api/src/domain/canopyproof/authorization-binding.js";
 import type { CanopyProofAuthenticatedPrincipal as Principal } from "../../services/api/src/domain/canopyproof/identity-authentication.js";
 import { CanopyProofSecurityPolicyService } from "../../services/api/src/domain/canopyproof/security-policy.js";
@@ -114,7 +116,6 @@ test("the mounted API is closed by default and only scoped public POSTs omit ope
     });
     process.env[key] = value;
   }
-  const { app } = await import("../../services/api/src/app.js");
   await check(app.request(base + "/status"), 200, { checkoutEnabled: false, availableUnits: 0 });
   const policies = new CanopyProofSecurityPolicyService();
   for (const [route, limit, error] of [
