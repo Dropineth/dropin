@@ -1,0 +1,58 @@
+name: Tree Engine pilot
+on:
+  pull_request:
+    paths:
+      - 'dropin-earth/**'
+      - '.github/workflows/tree-engine.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'dropin-earth/**'
+      - '.github/workflows/tree-engine.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tree-engine-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reu:
+    name: Isolated REU lifecycle and wallet-free browser flow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: dropin-earth
+    env:
+      TREE_ENGINE: "off"
+      TREE_CHECKOUT: "off"
+      DROPIN_CANOPYPROOF_MODE: test
+      NEXT_PUBLIC_CANOPYPROOF_MODE: staging
+      NEXT_PUBLIC_DROPIN_SITE_URL: https://preview.example.invalid
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.5
+          cache: npm
+          cache-dependency-path: dropin-earth/package-lock.json
+      - run: npm install --global npm@10.9.4
+      - run: npm ci --include=optional
+      - run: npm run prisma:generate:test
+      - run: npm run test:tree
+      - run: npm --workspace services/api run typecheck
+      - run: npm run build:web
+      - run: npx playwright install --with-deps chromium
+      - name: Test the production build with intercepted checkout traffic
+        run: |
+          node_modules/.bin/next start apps/web -H 127.0.0.1 -p 3001 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3001/trees -o /dev/null
+          npm run test:tree:browser

@@ -11,13 +11,7 @@ export function SpatialOperations({ locale }: { locale: 'zh' | 'en' }) {
     let cancelled = false;
     let dispose: (() => void) | undefined;
     setFailed(false);
-    const load = () => import('./spatial-engine.mjs');
-    // A navigation can interrupt the first chunk request. Retry only the import,
-    // once, while mounted. Never repeat workbench initialization or user actions.
-    void load().catch((error: unknown) => {
-      if (cancelled || !(error instanceof Error) || error.name !== 'ChunkLoadError') throw error;
-      return load();
-    }).then(({ mountSpatialOperations }) => {
+    void import('./spatial-engine.mjs').then(({ mountSpatialOperations }) => {
       if (cancelled || !target.current) return;
       const mounted = mountSpatialOperations(target.current, {
         locale,
