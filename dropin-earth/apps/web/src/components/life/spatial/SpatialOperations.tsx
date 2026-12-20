@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { loadSpatialEngine } from './load-spatial-engine';
 import styles from './spatial.module.css';
 
 /** Add below the existing FourShopPlan; do not replace the source-plan component. */
@@ -11,7 +12,7 @@ export function SpatialOperations({ locale }: { locale: 'zh' | 'en' }) {
     let cancelled = false;
     let dispose: (() => void) | undefined;
     setFailed(false);
-    void import('./spatial-engine.mjs').then(({ mountSpatialOperations }) => {
+    void loadSpatialEngine(() => !cancelled && target.current !== null).then(({ mountSpatialOperations }) => {
       if (cancelled || !target.current) return;
       const mounted = mountSpatialOperations(target.current, {
         locale,
