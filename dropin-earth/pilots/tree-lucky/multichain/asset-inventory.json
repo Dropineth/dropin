@@ -1,0 +1,694 @@
+{
+  "version": 1,
+  "asOf": "2026-12-20",
+  "scope": "DropIn Tree Lucky • mainnet asset identification only",
+  "defaultPolicy": "deny",
+  "enabled": false,
+  "notes": [
+    "All entries are disabled. No deposits, swaps, bridges, custody or payouts. Token identifiers are never deposit addresses.",
+    "Identify by network, asset, identifier type, complete asset ID and token ID where present. Symbol or address alone is insufficient. Require separate network-specific finality, custody and token checks.",
+    "Only issuer-listed USD₮ and TENET USDT0 token records are inventoried. Ethereum as USDT0 source, Legacy Mesh, OFT adapters, safes and unrelated tokens are not extra assets. Unlisted assets are denied.",
+    "chainId denotes an EVM chain ID where recorded. lzEid is the separate LayerZero endpoint ID. Null fields are unknown or inapplicable. Documented decimals are not a live token verification.",
+    "BNB Smart Chain's Tether entry lists XAU₮. No issuer USD₮ identifier was confirmed there."
+  ],
+  "sources": {
+    "tether": "https://tether.to/en/supported-protocols/",
+    "tenet": "https://docs.tenet.network/technical-documentation/deployments",
+    "tenetApi": "https://docs.tenet.network/api/deployments",
+    "tenetGuide": "https://docs.tenet.network/technical-documentation/developer/",
+    "tenetArchitecture": "https://docs.tenet.network/",
+    "monad": "https://docs.monad.xyz/developer-essentials/network-information/tokens-and-bridges",
+    "avax": "https://build.avax.network/docs/primary-network",
+    "kava": "https://docs.kava.io/docs/ethereum/metamask/",
+    "kaia": "https://docs.kaia.io/build/get-started/foundation-setup/",
+    "tron": "https://developers.tron.network/docs/token-scanner",
+    "ton": "https://docs.ton.org/contracts/standard/tokens/jettons/overview",
+    "solanaRpc": "https://api.mainnet.solana.com"
+  },
+  "assets": [
+    {
+      "network": "Ethereum",
+      "chainId": 1,
+      "asset": "USDT",
+      "status": "issuer_listed",
+      "identifierType": "evm_contract",
+      "assetId": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether",
+        "tenetApi"
+      ]
+    },
+    {
+      "network": "Avalanche C-Chain",
+      "chainId": 43114,
+      "asset": "USDT",
+      "status": "issuer_listed",
+      "identifierType": "evm_contract",
+      "assetId": "0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether",
+        "avax"
+      ]
+    },
+    {
+      "network": "Kava EVM",
+      "chainId": 2222,
+      "asset": "USDT",
+      "status": "issuer_listed",
+      "identifierType": "evm_contract",
+      "assetId": "0x919C1c267BC06a7039e03fcc2eF738525769109c",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether",
+        "kava"
+      ]
+    },
+    {
+      "network": "Celo",
+      "chainId": 42220,
+      "asset": "USDT",
+      "status": "issuer_listed",
+      "identifierType": "evm_contract",
+      "assetId": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether",
+        "tenetApi"
+      ]
+    },
+    {
+      "network": "Kaia",
+      "chainId": 8217,
+      "asset": "USDT",
+      "status": "issuer_listed",
+      "identifierType": "evm_contract",
+      "assetId": "0xd077a400968890eacc75cdc901f0356c943e4fdb",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether",
+        "kaia"
+      ]
+    },
+    {
+      "network": "TRON",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "issuer_listed",
+      "identifierType": "trc20_contract",
+      "assetId": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tether",
+        "tron"
+      ]
+    },
+    {
+      "network": "Liquid",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "issuer_listed",
+      "identifierType": "liquid_asset",
+      "assetId": "ce091c998b83c78bb71a632313ba3760f1763d9cfcffae02258ffa9865a37bd2",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether"
+      ]
+    },
+    {
+      "network": "Solana",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "issuer_listed",
+      "identifierType": "spl_mint",
+      "assetId": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tether",
+        "solanaRpc"
+      ],
+      "genesis": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+      "metadataFinalizedSlot": 483733762
+    },
+    {
+      "network": "Polkadot AssetHub",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "issuer_listed",
+      "identifierType": "assethub_asset",
+      "assetId": "1984",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether"
+      ]
+    },
+    {
+      "network": "Tezos",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "issuer_listed",
+      "identifierType": "contract_and_token_id",
+      "assetId": "KT1XnTn74bUtxHfDtBmm2bGZAQfhPbvKWR8o",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether"
+      ],
+      "tokenId": "0"
+    },
+    {
+      "network": "NEAR",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "issuer_listed",
+      "identifierType": "nep141_contract",
+      "assetId": "usdt.tether-token.near",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether"
+      ]
+    },
+    {
+      "network": "TON",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "issuer_listed",
+      "identifierType": "jetton_master",
+      "assetId": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tether",
+        "ton"
+      ]
+    },
+    {
+      "network": "Aptos",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "issuer_listed",
+      "identifierType": "fungible_asset_object",
+      "assetId": "0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether"
+      ],
+      "contract": "0xf73e887a8754f540ee6e1a93bdc6dde2af69fc7ca5de32013e89dd44244473cb"
+    },
+    {
+      "network": "Arbitrum One",
+      "chainId": 42161,
+      "lzEid": "30110",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Berachain",
+      "chainId": 80094,
+      "lzEid": "30362",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Conflux eSpace",
+      "chainId": 1030,
+      "lzEid": "30212",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0xaf37E8B6C9ED7f6318979f56Fc287d76c30847ff",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Flare",
+      "chainId": 14,
+      "lzEid": "30295",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0xe7cd86e13AC4309349F30B3435a9d337750fC82D",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "HyperCore",
+      "chainId": null,
+      "lzEid": null,
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "hypercore_token_id",
+      "assetId": "0x25faedc3f054130dbb4e4203aca63567",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture"
+      ]
+    },
+    {
+      "network": "HyperEVM",
+      "chainId": 999,
+      "lzEid": "30367",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0xB8CE59FC3717ada4C02eaDF9682A9e934F625ebb",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Hedera",
+      "chainId": 295,
+      "lzEid": "30316",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "hedera_token_evm_address",
+      "assetId": "0x00000000000000000000000000000000009Ce723",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture"
+      ]
+    },
+    {
+      "network": "Ink",
+      "chainId": 57073,
+      "lzEid": "30339",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0x0200C29006150606B650577BBE7B6248F58470c1",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "IOTA",
+      "chainId": null,
+      "lzEid": "30423",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "coin_type",
+      "assetId": "0x25afeacdd3b0e757ae40aa4b9852261003e1dffeeb37d2c4f2904bb809807ac9::usdt0::USDT0",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture"
+      ]
+    },
+    {
+      "network": "Mantle",
+      "chainId": 5000,
+      "lzEid": "30181",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "MegaETH",
+      "chainId": 4326,
+      "lzEid": "30398",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Monad",
+      "chainId": 143,
+      "lzEid": "30390",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0xe7cd86e13AC4309349F30B3435a9d337750fC82D",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide",
+        "monad"
+      ]
+    },
+    {
+      "network": "Morph",
+      "chainId": 2818,
+      "lzEid": "30322",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0xe7cd86e13AC4309349F30B3435a9d337750fC82D",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Optimism",
+      "chainId": 10,
+      "lzEid": "30111",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0x01bFF41798a0BcF287b996046Ca68b395DbC1071",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Plasma",
+      "chainId": 9745,
+      "lzEid": "30383",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0xB8CE59FC3717ada4C02eaDF9682A9e934F625ebb",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Polygon PoS",
+      "chainId": 137,
+      "lzEid": "30109",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0xc2132D05D31c914a87C6611C10748AEb04B58e8F",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Rootstock",
+      "chainId": 30,
+      "lzEid": "30333",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0x779dED0C9e1022225F8e0630b35A9B54Be713736",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Sei",
+      "chainId": 1329,
+      "lzEid": "30280",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0x9151434b16b9763660705744891fA906F660EcC5",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Stable",
+      "chainId": 988,
+      "lzEid": "30396",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Stellar",
+      "chainId": null,
+      "lzEid": "30600",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "stellar_contract",
+      "assetId": "CBSJZEIO5C7KC2SF3MKSNXXJSW5G3VTNBX4ATMKUI3B2MR4JKM4R26YF",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture"
+      ],
+      "classicAsset": "USDT0:GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q"
+    },
+    {
+      "network": "Tempo",
+      "chainId": 4217,
+      "lzEid": "30410",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "tip20_contract",
+      "assetId": "0x20C00000000000000000000014f22CA97301EB73",
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture"
+      ]
+    },
+    {
+      "network": "Unichain",
+      "chainId": 130,
+      "lzEid": "30320",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0x9151434b16b9763660705744891fA906F660EcC5",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "XLayer",
+      "chainId": 196,
+      "lzEid": "30274",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Zero [EVM Zone]",
+      "chainId": 33002,
+      "lzEid": "33002",
+      "asset": "USDT0",
+      "status": "cross_chain_representation",
+      "identifierType": "evm_contract",
+      "assetId": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
+      "decimals": 6,
+      "enabled": false,
+      "sources": [
+        "tenet",
+        "tenetApi",
+        "tenetArchitecture",
+        "tenetGuide"
+      ]
+    },
+    {
+      "network": "Kusama AssetHub",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "deprecated_by_issuer",
+      "identifierType": null,
+      "assetId": null,
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether"
+      ]
+    },
+    {
+      "network": "Bitcoin Cash SLP",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "deprecated_by_issuer",
+      "identifierType": null,
+      "assetId": null,
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether"
+      ]
+    },
+    {
+      "network": "Bitcoin Omni",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "deprecated_by_issuer",
+      "identifierType": null,
+      "assetId": null,
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether"
+      ]
+    },
+    {
+      "network": "Vaulta (EOS)",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "deprecated_by_issuer",
+      "identifierType": null,
+      "assetId": null,
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether"
+      ]
+    },
+    {
+      "network": "Algorand",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "deprecated_by_issuer",
+      "identifierType": null,
+      "assetId": null,
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether"
+      ]
+    },
+    {
+      "network": "BNB Smart Chain",
+      "chainId": null,
+      "asset": "USDT",
+      "status": "issuer_usdt_unconfirmed",
+      "identifierType": null,
+      "assetId": null,
+      "decimals": null,
+      "enabled": false,
+      "sources": [
+        "tether"
+      ]
+    }
+  ]
+}
