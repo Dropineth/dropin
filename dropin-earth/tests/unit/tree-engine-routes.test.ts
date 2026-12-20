@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 import { Hono } from "hono";
 import type { CanopyProofAuthorizationBinding as Binding } from "../../services/api/src/domain/canopyproof/authorization-binding.js";
@@ -74,6 +74,7 @@ function fixture(auth: Identity = {}, options: {
   } satisfies { [K in keyof TreeLedger]: (...args: Parameters<TreeLedger[K]>) => Promise<unknown> };
   const runtime = {
     scope, ledger: ledger as unknown as TreeLedger, stripe: options.noStripe ? undefined : stripe,
+    webhook: options.noStripe ? undefined : { webhook: stripe.webhook },
     checkoutEnabled: !options.paused, agentIds: ["advisory"],
   };
   const router = new Hono<{ Variables: {
@@ -277,4 +278,53 @@ test("Open Tree API exposes strict request schemas and no authority credentials"
   }
   assert.equal(Object.keys(api.paths).length, 7);
   assert.equal(api.paths["/agent"].post, undefined);
+});
+
+test("invalid storefronts and removed checkout keys preserve receipts and signed reconciliation", async t => {
+  const originalDatabaseUrl = process.env.DATABASE_URL;
+  t.after(() => {
+    if (originalDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = originalDatabaseUrl;
+  });
+  // Prisma is constructed lazily. No database, Access or provider request is made.
+  process.env.DATABASE_URL = "postgresql://127.0.0.1:1/unused";
+  const roles = ["legal", "field", "finance"];
+  const reviewers = Object.fromEntries(roles.map(id => [id, {
+    id, publicKey: generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" }).toString("base64"),
+  }]));
+  const env = {
+    TREE_ENGINE: "pilot", DROPIN_CANOPYPROOF_MODE: "production", DROPIN_REPOSITORY: "prisma",
+    DATABASE_URL: process.env.DATABASE_URL, DROPIN_ACCESS_AUD: "fixture",
+    DROPIN_ACCESS_TEAM_DOMAIN: "https://test.cloudflareaccess.com",
+    TREE_ORGANIZATION_ID: scope.organizationId, TREE_PROJECT_ID: scope.projectId, TREE_PILOT_CAP: "1",
+    TREE_REVIEWERS_JSON: JSON.stringify(reviewers), TREE_STRIPE_SECRET_KEY: stripe.secret,
+    TREE_STRIPE_WEBHOOK_SECRET: stripe.webhook, TREE_WEB_ORIGIN: stripe.origin,
+    TREE_CHECKOUT: "approved", TREE_CHECKOUT_UNTIL: new Date(Date.now() + 7_200_000).toISOString(),
+  };
+  assert.equal(treeRuntime(env)?.checkoutEnabled, true);
+  assert.equal(treeRuntime({ ...env, TREE_CHECKOUT_UNTIL: new Date().toISOString() })?.checkoutEnabled, false);
+  assert.equal(treeRuntime({ ...env, TREE_STRIPE_WEBHOOK_SECRET: "" })?.webhook, undefined);
+  for (const patch of [
+    { TREE_WEB_ORIGIN: "" }, { TREE_WEB_ORIGIN: "invalid URL" }, { TREE_STRIPE_SECRET_KEY: "" },
+  ]) {
+    const r = treeRuntime({ ...env, ...patch });
+    assert.ok(r);
+    assert.equal(r.checkoutEnabled, false);
+    assert.equal(r.stripe, undefined);
+    assert.deepEqual(r.webhook, { webhook: stripe.webhook });
+    const seen: unknown[] = [];
+    t.mock.method(r.ledger, "receipt", async (key: string) => { seen.push(key); return receipt; });
+    t.mock.method(r.ledger, "notice", async (event: unknown) => { seen.push(event); });
+    const app = treeRoutes(() => r);
+    await check(app.request("/status"), 200, { checkoutEnabled: false, availableUnits: 0 });
+    await check(app.request("/checkout", post(intent)), 503, { error: "checkout_closed" });
+    await check(app.request("/receipt", post({ receiptKey: intent.receiptKey })), 200, receipt);
+    const event = {
+      object: "event", id: "evt_refund", livemode: true, type: "refund.created",
+      data: { object: { object: "refund", payment_intent: "pi_original" } },
+    };
+    await check(app.request("/stripe", post(event)), 400, { error: "invalid_notice" });
+    await check(app.request("/stripe", signed(event)), 200, { acknowledged: true });
+    assert.deepEqual(seen, [intent.receiptKey, { type: "hold", eventId: event.id, paymentId: "pi_original" }]);
+  }
 });

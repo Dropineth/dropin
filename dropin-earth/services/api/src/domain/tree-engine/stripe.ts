@@ -1,10 +1,16 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
+const webhookConfig = z.object({ webhook: z.string().regex(/^whsec_[A-Za-z0-9]{24,}$/) });
+type WebhookConfig = z.infer<typeof webhookConfig>;
+export function readStripeWebhook(env: NodeJS.ProcessEnv) {
+  return webhookConfig.safeParse({ webhook: env.TREE_STRIPE_WEBHOOK_SECRET }).data;
+}
+
 const config = z.strictObject({
+  ...webhookConfig.shape,
   secret: z.string().regex(/^[sr]k_live_[A-Za-z0-9]{24,}$/),
-  webhook: z.string().regex(/^whsec_[A-Za-z0-9]{24,}$/),
-  origin: z.url({ protocol: /^https$/ }).refine(value => new URL(value).origin === value),
+  origin: z.url({ protocol: /^https$/ }).refine(value => URL.canParse(value) && new URL(value).origin === value),
 });
 export type StripeConfig = z.infer<typeof config>;
 export function readStripeConfig(env: NodeJS.ProcessEnv) {
@@ -64,12 +70,12 @@ const eventSchema = z.object({
 });
 const holds = new Set(["charge.refunded", "refund.created", "charge.dispute.created", "charge.dispute.funds_withdrawn"]);
 
-export function parseStripeEvent(keys: StripeConfig, raw: string, signature: string,
+export function parseStripeEvent(keys: WebhookConfig, raw: string, signature: string,
   now = Math.floor(Date.now() / 1000)): StripeNotice | null {
   const parts = signature.split(",").map(s => s.trim());
   const times = parts.filter(p => p.startsWith("t="));
   const time = times[0]?.slice(2);
-  if (!config.safeParse(keys).success || !time || times.length !== 1 || !/^\d+$/.test(time)
+  if (!webhookConfig.safeParse(keys).success || !time || times.length !== 1 || !/^\d+$/.test(time)
     || !Number.isSafeInteger(now) || Math.abs(now - Number(time)) > 300) throw new Error("invalid_signature");
   const expected = createHmac("sha256", keys.webhook).update(time + "." + raw).digest();
   if (!parts.some(p => /^v1=[a-f0-9]{64}$/.test(p) && timingSafeEqual(expected, Buffer.from(p.slice(3), "hex")))) {

@@ -69,10 +69,10 @@ export function treeRoutes(runtime: () => ReturnType<typeof treeRuntime> = treeR
   });
   router.post("/stripe", async c => {
     const r = runtime();
-    if (!r?.stripe) return c.json({ error: "reconciliation_unavailable" }, 503);
+    if (!r?.webhook) return c.json({ error: "reconciliation_unavailable" }, 503);
     let notice;
     try {
-      notice = parseStripeEvent(r.stripe, await c.req.text(), c.req.header("stripe-signature") ?? "");
+      notice = parseStripeEvent(r.webhook, await c.req.text(), c.req.header("stripe-signature") ?? "");
     } catch {
       return c.json({ error: "invalid_notice" }, 400);
     }
