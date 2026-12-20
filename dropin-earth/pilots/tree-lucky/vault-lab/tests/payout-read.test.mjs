@@ -1,3 +1,4 @@
+import {projectPlanting,estimateBatch,surveyDue} from "../planting.mjs";
 import {Buffer} from "node:buffer";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -87,4 +88,111 @@ test("all three verified evidence lines commit once, duplicates and competing si
   assert.equal(db.prepare("SELECT COUNT(*) AS c FROM tl_split_evidence").get().c,3);
   db.exec("DELETE FROM tl_split_evidence WHERE ix=2");
   assert.throws(()=>observeSplitOnce(db,e,pair),/Split conflict/);
+});
+
+
+const now = 1770000100;
+function plantingCase(){
+  const scope = {project:"demo",site:"block-a",lot:"demo-lot",species:"demo-species"};
+  const source = reference => ({...scope,reference,from:now-50,until:now+50,hold:false,free:12});
+  return {...scope,stock:source("nursery"),land:source("consent"),care:source("care-plan"),
+    quote:{...source("terms"),unit:"USDT-6",seedling:"400000",transport:"100000",plant:"500000",
+      care:"700000",inspection:"200000",risk:"100000",fixed:"1000000",replacementBps:2500,replantAllIn:"1500000"}};
+}
+
+test("a recorded split supports one read-only scenario, never a credit or planting claim",()=>{
+  const db = new DatabaseSync(":memory:");
+  try {
+    const {e,pair} = fixture();
+    const {evidence} = observeSplitOnce(db,e,pair);
+    const receipt = verifyFinalizedSplit(e,pair);
+    const snapshot = {evidence,owner:e.plantingOwner,account:e.planting,network:receipt.network,
+      assetId:receipt.assetId,at:now,complete:true,hold:false,claims:[],unencumberedAtoms:"20000000"};
+    const run = (s={},approval={}) => projectPlanting(db,{...e,...approval},pair,{...snapshot,...s},plantingCase(),now);
+    const before = db.prepare("SELECT total_changes() AS n").get().n;
+    const p = run();
+    assert.deepEqual([p.capacity,p.replacementStock,p.costAtoms,p.remainingAtoms,p.planted,p.accepted],
+      [8,2,"20000000","0",null,null]);
+    assert.deepEqual(run(),p);
+    assert.equal(before,db.prepare("SELECT total_changes() AS n").get().n);
+    for(const change of [{entryCount:99},{entryCount:101},{frozen:true},{closed:false}])
+      assert.throws(()=>run({},change));
+    const claim = {id:"a",state:"SPENT",atoms:"1000000"};
+    const prior = {claims:[claim,{...claim,id:"b",state:"COMMITTED"}],unencumberedAtoms:"18000000"};
+    assert.equal(run(prior).capacity,7);
+    for (const s of [{hold:true},{complete:false},{at:now-1},{owner:e.operationsOwner},{account:e.operations},
+      {network:"bridge"},{assetId:"USDT0"},{evidence:"other"},{unencumberedAtoms:"20000001"},
+      {claims:[claim]},{...prior,claims:[claim,claim]},{claims:[{...claim,atoms:"20000001"}]}])
+      assert.throws(()=>run(s));
+    db.exec("UPDATE tl_split_evidence SET atoms='1' WHERE ix=2");
+    assert.throws(()=>run(),/split/);
+    db.exec("DELETE FROM tl_split_evidence");
+    assert.throws(()=>run(),/split/);
+  } finally { db.close(); }
+});
+
+test("capacity reserves whole replacement seedlings and applies each independent constraint",()=>{
+  const b = plantingCase(), project = () => estimateBatch("20000000",b,now);
+  for(const [k,n] of [["land",6],["care",5],["stock",7]]) {
+    b[k].free = n;
+    assert.deepEqual(project().limits,[k]);
+    assert.equal(project().capacity,k === "stock" ? 5 : n);
+    b[k].free = 12;
+  }
+  assert.equal(estimateBatch("19999999",b,now).capacity,7);
+  assert.equal(estimateBatch("0",b,now).costAtoms,"0");
+  for (const [src,key,v] of [["quote","care",undefined],["quote","unit","USD"],["stock","species","other"],
+    ["quote","risk","-1"],["quote","plant",1.3],["quote","fixed","01"],["care","free",null],
+    ["stock","reference","consent"],["land","site","other"],["land","until",now],["care","hold",true]]) {
+    const bad = plantingCase();
+    bad[src][key] = v;
+    assert.throws(()=>estimateBatch("20000000",bad,now));
+  }
+});
+
+test("due original survival stays unknown until complete and excludes replacements",()=>{
+  const row = id => ({id,lot:"L",steward:"S",planted:now-20,due:now-10});
+  const review = (id,result) => ({original:id,lot:"L",at:now,result,reviewer:"R",reference:"ref-"+id});
+  const cohort = {lot:"L",size:4,originals:[{...row("a"),review:review("a","ALIVE")},
+    {...row("b"),review:review("b","REPLACED")},row("c"),{...row("d"),due:now+1}]};
+  assert.throws(()=>surveyDue(cohort,now-11));
+  assert.equal(surveyDue({lot:"L",size:1,originals:[row("a")]},now-11).originalSurvival,null);
+  const read = () => surveyDue(cohort,now);
+  assert.deepEqual(read(),{mode:"SCENARIO_ONLY",due:3,inspected:2,pending:1,replaced:1,originalSurvival:null});
+  const c = cohort.originals[2];
+  c.review = review("c","DEAD");
+  assert.deepEqual(read().originalSurvival,{alive:1,due:3});
+  for (const change of [{reference:"ref-a"},{original:"b"},{lot:"other"},{reviewer:"S"},{at:now-11},{at:now+1}]) {
+    c.review = {...review("c","DEAD"),...change};
+    assert.throws(read);
+  }
+  cohort.originals.pop();
+  assert.throws(read);
+});
+
+test("exhaustive small lots match an independent enumerator across funding and replacement boundaries",()=>{
+  const b = plantingCase();
+  b.care.free = 9;
+  b.land.free = 10;
+  for (const bps of [0,1,2500,3333,9999,10000]) {
+    b.quote.replacementBps = bps;
+    for (let stock=0; stock<=20; stock++) {
+      b.stock.free = stock;
+      for (const budget of [0,1,2999999,3000000,4499999,4500000,10500000,19000000,19999999,20000000]) {
+        let best = 0, cost = 0;
+        for (let n=1; n<=9; n++) {
+          let spare = 0;
+          while (spare*10000 < bps*n) spare++;
+          const amount = 1000000 + 2000000*n + 1500000*spare;
+          if (n+spare <= stock && amount <= budget) {
+            best = n;
+            cost = amount;
+          }
+        }
+        const result = estimateBatch(String(budget),b,now);
+        assert.deepEqual([result.capacity,result.costAtoms,result.remainingAtoms],
+          [best,String(cost),String(budget-cost)]);
+      }
+    }
+  }
 });
