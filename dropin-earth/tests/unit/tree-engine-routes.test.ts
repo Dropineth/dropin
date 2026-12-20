@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 import { Hono } from "hono";
+// Use the same static app import as the rest of the API suite so V8 records one build per source.
+import { app } from "../../services/api/src/app.js";
 import type { CanopyProofAuthorizationBinding as Binding } from "../../services/api/src/domain/canopyproof/authorization-binding.js";
 import type { CanopyProofAuthenticatedPrincipal as Principal } from "../../services/api/src/domain/canopyproof/identity-authentication.js";
 import { CanopyProofSecurityPolicyService } from "../../services/api/src/domain/canopyproof/security-policy.js";
@@ -115,7 +117,6 @@ test("the mounted API is closed by default and only scoped public POSTs omit ope
     });
     process.env[key] = value;
   }
-  const { app } = await import("../../services/api/src/app.js");
   await check(app.request(base + "/status"), 200, { checkoutEnabled: false, availableUnits: 0 });
   const policies = new CanopyProofSecurityPolicyService();
   for (const [route, limit, error] of [
@@ -315,16 +316,16 @@ test("invalid storefronts and removed checkout keys preserve receipts and signed
     const seen: unknown[] = [];
     t.mock.method(r.ledger, "receipt", async (key: string) => { seen.push(key); return receipt; });
     t.mock.method(r.ledger, "notice", async (event: unknown) => { seen.push(event); });
-    const app = treeRoutes(() => r);
-    await check(app.request("/status"), 200, { checkoutEnabled: false, availableUnits: 0 });
-    await check(app.request("/checkout", post(intent)), 503, { error: "checkout_closed" });
-    await check(app.request("/receipt", post({ receiptKey: intent.receiptKey })), 200, receipt);
+    const router = treeRoutes(() => r);
+    await check(router.request("/status"), 200, { checkoutEnabled: false, availableUnits: 0 });
+    await check(router.request("/checkout", post(intent)), 503, { error: "checkout_closed" });
+    await check(router.request("/receipt", post({ receiptKey: intent.receiptKey })), 200, receipt);
     const event = {
       object: "event", id: "evt_refund", livemode: true, type: "refund.created",
       data: { object: { object: "refund", payment_intent: "pi_original" } },
     };
-    await check(app.request("/stripe", post(event)), 400, { error: "invalid_notice" });
-    await check(app.request("/stripe", signed(event)), 200, { acknowledged: true });
+    await check(router.request("/stripe", post(event)), 400, { error: "invalid_notice" });
+    await check(router.request("/stripe", signed(event)), 200, { acknowledged: true });
     assert.deepEqual(seen, [intent.receiptKey, { type: "hold", eventId: event.id, paymentId: "pi_original" }]);
   }
 });
