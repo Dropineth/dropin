@@ -45,3 +45,7 @@ The signed fixtures in `tests/fixtures` are public historical [beacons](https://
 This simulation has no live eligibility, escrow, payment chain, payout or independent roster witness. The accounting projections do not themselves post journal entries. A paid release requires explicit approval, eligible operator and regions, participant safeguards, published terms, refund and expiry rules, independent custody reconciliation and independently verifiable randomness bound to an immutable membership list. The result, outstanding prize and three allocations must be recorded just once. Keep the synthetic fixture route out of production. No changes to the existing checkout are included.
 
 Close the draft or revert the pilot commit to roll back the code. The preview migrations are additive and specific to the private rehearsal database. Preserve sealed rounds and archived receipts. Never load a production database or run settlement against test rows.
+
+## Solana rehearsal · v5
+
+[The isolated SPL vault lab](vault-lab/README.md) adds local wallet signatures, real SPL program execution on a simulated mint, three atomic transfer instructions, refund and restart checks, and a separate read-only mainnet evidence verifier. It never broadcasts transactions. It has a nested lockfile and a separate test command. No hosted app or production payment route imports the lab.
