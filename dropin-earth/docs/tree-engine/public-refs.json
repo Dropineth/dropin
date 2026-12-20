@@ -1,0 +1,248 @@
+{
+  "snapshot_date": "2026-12-20",
+  "owner": "Dropineth",
+  "repositories": {
+    "Dropineth": {
+      "default_branch": "main",
+      "heads": {
+        "Dropineth-degreenpin": "ba0ec5b28bca1bbe9a8d46f12e8581ab4eca89f9",
+        "main": "516a2d319ac574d12c54785025927f592963d61e"
+      }
+    },
+    "ETH-Shenzhen-2024": {
+      "default_branch": "main",
+      "heads": {
+        "main": "7061d43bcea0c1d4f49d8217889b070936a038e4",
+        "patch-1": "7cd00ea4053fe1420b41e02e9042d81d8f7907f5",
+        "patch-2": "a35957f1500fff6a448e2cc905e21d6dad9d6129",
+        "patch-3": "ce4a7b42b4234e7ce2c9d583b3c4daab63121b5c",
+        "patch-4": "f09c358bc21b949769471a55f7343d17c55d3f85",
+        "patch-5": "38c39feb30b555c61ad60b3de95f064c00451940",
+        "patch-6": "a1fa0cc1daf5a79b2512d2714fc7cbbdf16e04a5",
+        "patch-7": "be29a4d50534b416d2d842e36d314ee0fa5af4bf",
+        "patch-8": "74a41e3cb3f3e9e61a06a6a135d6973b547bc3ce"
+      }
+    },
+    "Vara-Arena": {
+      "default_branch": "master",
+      "heads": {
+        "add-reward-claiming": "e899f2e6ab0d182f0372536d9d514bb4146b95cd",
+        "arena_filters": "1f2e747dea7df5d1a615268df5d2ad317ca11ac7",
+        "deploy-to-mainnet": "baf4370c17c91fad46728493497302f8e095b812",
+        "feature/front-72_createChar_warning": "928edfbb55bab0e4688986a3bbc4d36f30454fce",
+        "fix/try-update-gearjs-and-put-vouchers-back": "5c7bdafdd3317cac31e88e66d8bbb63534574312",
+        "fixing_reservations": "8eaf055f2f3e84b644f1378bb764253c6b332612",
+        "fr/fix-some-styles": "03781d7e6fdfb99a35d5745d118d7294272e06d4",
+        "gh-pages": "1b7cc4534165eb0a47b5233c527e11afc581cbbf",
+        "handling-bad-strategies": "a3d3ca493e3d66ec5c34c090c89b48b96edef931",
+        "master": "aa95a07e1eb511bcff738432d270cd58fe4260f9",
+        "testing-balances": "8104050a75d6565e3080135b107689060dbde34d",
+        "update-backend": "54969b3036a08b9c1a905a43916c1e6a7ef30aa1",
+        "update-backend-2": "ed67c86a1181c912d41d867fec59ca615070e112",
+        "v0.2": "94fa6fd555d27fe916eb0e10b202ba1f1000657d"
+      }
+    },
+    "dropin": {
+      "default_branch": "main",
+      "heads": {
+        "canopyproof/industrial-rc1": "e793842a8028140a541f67e6ae977e15ed7a7277",
+        "canopyproof/staging-control-plane": "2dfc98d4af18d33bcd3e91403aa2777d61aea2f6",
+        "codex/canopyproof-buffer-import-20261012": "839705c4bea547b806e256f0abf2b64d8eda4fac",
+        "codex/canopyproof-lifepp-full-update-20260930": "ecae69b690e0e00dd1c2bb2b8f4bc50e1abd6851",
+        "codex/canopyproof-planetary-portal": "5f9121c40f70297311dbac66d967fc419bed3c65",
+        "codex/canopyproof-planetary-ui-20261011": "06723ed6245ecd72289c29aeeaae19b2472cd413",
+        "codex/canopyproof-sitemap-acceptance": "8f238b9ff62fea7aecaba050482df960dac6ee55",
+        "codex/canopyproof-static-security-release-20261011": "fb3f36d4db6b1cb291d745f4d7531c3427edc36b",
+        "codex/canopyproof-svg-deploy": "3938c35f6e19a19871bbdfc62637863ffc4793f8",
+        "codex/care-continuity-ci-repair-20261115": "87986ab16c53b4c291604f8c8a34a3b575146047",
+        "codex/child-assent-concurrency-regressions": "b07aa804237716acd70433ac6c963098d46ae695",
+        "codex/child-backend-service-binding": "4a3fdfbfc3abdd677df8c7dba8e6ac5799fd7026",
+        "codex/child-cai-network": "16d42b2e4a9e62df17d883d8813367bea66f8e6c",
+        "codex/child-capability-final-authority": "2f10d5f644c6624d1e964b6f4ca0b0019cbb0922",
+        "codex/child-closed-candidate-offline": "769e3057f257a1d7331fb5afd0540dd2a88ac907",
+        "codex/child-closed-outbox-migration": "5c325678c3b7774da912e53e0f6615d141787f30",
+        "codex/child-command-preflight-headers": "f760feb3f210f973d1614f82c225ed7c90052a78",
+        "codex/child-do-main-integration": "b9eeefc10ea9dd5997d2284a22bcb90e03d50e42",
+        "codex/child-do-signed-commit": "1d50a11c62ea00f9cf6a0b91f2c9544d5e22a42f",
+        "codex/child-do-synthetic": "7a1e32721353b042aaaa92bdfbfad6345d81d816",
+        "codex/child-image-publication-ci-repair": "4643e31b44db8c6c1b7e3a234f7f31160f8d0093",
+        "codex/child-private-vpc-gateway": "89dad27b87563f6a268f96b7310b7c78c3115e5d",
+        "codex/child-production-integration": "29b24c4fb956c318a6d0cfdb289d0c6a27b75f28",
+        "codex/child-proposal-scoped-assent": "4afb50c503bfdd710909a9b94e33a5320fb1d665",
+        "codex/child-public-experience": "cb64dcc99994ec4ff73e9b485fab158d8a76db17",
+        "codex/child-signer-purpose-hardening": "99ec776d0b0e7b367bc65e41976b356ab6e539ad",
+        "codex/child-suite-ownership": "25c4998284cf975f69607dbcf3406862cd68365c",
+        "codex/child-worker-signature-parity": "7f6e4aab162b09d58bcc27ebfff63aa5c3adfd00",
+        "codex/closed-child-startup-db-attestation-20261115": "9c20327920d58067aff198c62e0af10c1753e0d5",
+        "codex/device-free-pending-intake-20261112": "ce4f7094bad107a0b4bf015e1fa330ac741e9b6b",
+        "codex/dropin-template-build-entry": "e1599f0a1648fe70930bdf82d1aade1d8d437de8",
+        "codex/ds-e18-mobile-order-review": "26b912ffd83dca151c7c9b2239314393fb5baa7d",
+        "codex/e18-consent-effect-continuity": "d38e579f85d9b11b895abbe7f683dd160a807cf8",
+        "codex/edge-deadline-gc-fixture-20261113": "caa67043bd9d1a147ba8ecab3fcb8b61049c4996",
+        "codex/fix-child-native-13-migration-acceptance": "7e9a11b3e09dd3af14d80ce2d01c358806081375",
+        "codex/fix-ledger-native-suite": "7cf6f170edc0ffa50ed7bdda828ed248ee21269d",
+        "codex/floorplan-event-evidence-20261113": "ed40e87f9bce1d4d0b95de4b6f122ae55726b93f",
+        "codex/floorplan-pointer-delivery": "b97c91b1acb40a1e6fed42ac45f4336dc8e665bb",
+        "codex/floorplan-probe-serialization-20261113": "ad62a5271d84cb9181ecef3425b7543393f3176d",
+        "codex/guardian-authority-observation": "e3ecf0445142b9efdba6bb8f98cd250730dd0619",
+        "codex/guardian-authority-wire-acceptance": "3708c569520c05974e1948cb3e461e97aeafecfc",
+        "codex/guardian-exchange-current-authority": "4efbce1ea143989e8743eb525b8226d002e957b5",
+        "codex/hosted-mirror-diagnostics": "173e21c18b732acd954d2871c3b283a2f141dbfd",
+        "codex/http-security-patches-20261113": "fcf6546755a11b808be9a6f7062dbf9b7bababc6",
+        "codex/lifepp-child-boundary": "42a499bdafacf7a7ef8c1f0e8c8dd274b8395d8b",
+        "codex/lifepp-dependency-security-20261006": "9a4fb8e60ed2d353f5cdd0b3114307f40a7145bd",
+        "codex/miniflare-receipt-read-reset-20261112": "3b5364b496a6aef0eafb4e526821b1f1995ceedc",
+        "codex/native-gateway-quota-window": "12c637be89899c48df5287048d77df5baf096fa7",
+        "codex/node-22-23-5-security": "36a5022ac0fc25e44302024f9d251803ac377f15",
+        "codex/prepare-closed-child-image-13": "a222ac30698cfefe3321347e57be647c20e0c390",
+        "codex/privacy-export-final-authority": "300b5aeb03c0368976c934e96607e381b1101660",
+        "codex/production-drag-release-20261113": "730c81df6d6c79997e316e7d15f01011edf08c94",
+        "codex/public-copy-20261113": "30d3a1bfb3349e33792f2cc789551bf3aa5ed993",
+        "codex/public-copy-flow-fixes-20261113": "c24470afa3fb97ca19686f2b2ce3b153966441f4",
+        "codex/register-closed-13-image-tests": "9516b2ca1bdc5a47aea8e0d847d2767393bd5f01",
+        "design/child-guide-navigation-20261110": "003a473276181d9d8acd79f20282a03191e70931",
+        "design/pearl-child-experience-20261111": "50deb5979f76e72752b5d5130b5b7a87af6ffe47",
+        "feat/canopyproof-business-entrypoints-20261020": "3a33403410172c007c24c3a6140a5ac155c4bd71",
+        "feat/canopyproof-gods-eye-p0": "cce22c80b3649c506510c1c9a18963d97d6b74e9",
+        "feat/care-continuity-core-v2-20261115": "520bf996686ad2aae3ad47316faa6947c824f86a",
+        "feat/children-2050-protected-learning-20261115": "580fd57cab1d053e02ff0a2228477066d66c4250",
+        "feat/global-child-network-convergence-20261116": "8fd516154ccaa40603ffc675c0e290c44c233fa0",
+        "feat/lifepp-here-brand-20261020": "9ae3f24e53d89d9fecf1fd77ee3ca22e320a9879",
+        "feat/ten-scale-world-20261119": "bd7c0e1ba06f7a73c3fa9cd019962c00352eba48",
+        "feature/child-backend-preparation-20261030": "86195c5f88f442354f4c59685c10c7648ff6ab85",
+        "feature/child-coauthorization-boundaries-20261103": "a9bfe3fce82138d64fd2d8bd3ede102eab454eb9",
+        "feature/child-guardian-session-20261030": "e8da783235db41b945e190f960c4ce2cbaf024f2",
+        "feature/child-stewardship-rights-20261023": "8c68d9a9a4dd1fad039613fc016c4e8f7d7e8eba",
+        "feature/lifepp-accountability-convergence-20261023": "3a76be33b4320b555983afc7fc25728ce7dc1ecd",
+        "fix/cai-request-scope-20261111": "586255d8d863b56803f53d639cbf1b0b7e874f6a",
+        "fix/canopyproof-native-release-20261026": "efd1589ac0958de76805c155e5eb0a8a6ecfc840",
+        "fix/canopyproof-static-home-csp-20261011": "732d5a31d62ca448ceeeb9ee4f5425803ecc23ca",
+        "fix/child-clock-assent-fence": "68002a052c1f940923d5d334cdc22585b313f6a6",
+        "fix/child-restore-key-independence-20261104": "25fd7b1c52e103e06637eb1fc3fbb1f6b4df7885",
+        "fix/guardian-self-revocation": "ca1287dc62b57ac0749cada28cf686e0d740c9a2",
+        "fix/hosted-ubuntu-mirror-20261115": "e084b19de83db786c0ea106377b33a2b0b3b41d4",
+        "fix/lifepp-here-three-store-20261020": "84a76db8681e9f7f4c8390d5111f32025ba5cbf3",
+        "fix/lifepp-viewer-session-20261020": "b4101485a896d0d2516f0b205c6251be59517f14",
+        "main": "91538b2c6eb1522eac2f40b6904a4bcaa6b6548d",
+        "release/child-image-13-c295e23": "29fd8f3eaf1b5fd19f7f26743c75a29b2e664451",
+        "release/child-images-20261115": "a9673ae6f91310f5b40edd6af193dc9a157b5b35"
+      }
+    },
+    "dropinton": {
+      "default_branch": "main",
+      "heads": {
+        "main": "ecc715ea8a74bedb5beae0a049d71418e4523453"
+      }
+    },
+    "dropinmantle": {
+      "default_branch": "main",
+      "heads": {
+        "main": "1f3aa102321bdc07798e2edbfe8db9141a767c50"
+      }
+    },
+    "dropineasya": {
+      "default_branch": "main",
+      "heads": {
+        "main": "85972737eef1bdb2e85fdbdafb53de790d32d118"
+      }
+    },
+    "dropinsui": {
+      "default_branch": "main",
+      "heads": {
+        "main": "a116bf9a53c6993a9f5b5f90535f919ee8f1d615"
+      }
+    },
+    "bitlist": {
+      "default_branch": "main",
+      "heads": {
+        "main": "2184f6b225e1277f6527cbae220bdcd099cefba5"
+      }
+    },
+    "dropinedu": {
+      "default_branch": "main",
+      "heads": {
+        "main": "c47bf6b59e365ce033fa8765ad570715ad5ac6f4"
+      }
+    },
+    "life-": {
+      "default_branch": null,
+      "heads": {}
+    },
+    "Clippy": {
+      "default_branch": "main",
+      "heads": {
+        "lifeclippy": "15deabde1d883839ed16f5cfcfd1a1504997eeb3",
+        "main": "bf63ff49f27262eb74bb7707ff6588738c1a746f"
+      }
+    },
+    "clippy-monad": {
+      "default_branch": "main",
+      "heads": {
+        "main": "bfb3094ae32aec194b037c871a40c21599542122",
+        "patch-1": "bca6b9d6f40b16aff5b054470cf8a1bf5db1f70b",
+        "patch-2": "e75f712cd6edb9c7d2cf3e7ea690fd26af85917e",
+        "patch-3": "56e244cb1a0081ce078311e49369ebba4e7e3dab"
+      }
+    },
+    "LIFE-MIDL-BTCHACK": {
+      "default_branch": "main",
+      "heads": {
+        "main": "6b7da1629d0a7fd480605301ae6033bcead272a0"
+      }
+    },
+    "midl-x-bitcoin-summit-hackathon-2025": {
+      "default_branch": "main",
+      "heads": {
+        "main": "b4052430aa976667d9290e66177bdc69ab13d09c"
+      }
+    },
+    "Dot-Your-Future-Life-": {
+      "default_branch": "main",
+      "heads": {
+        "main": "f22f95a2a16142cb0c8e80ce8a3ba0aaaef8e917"
+      }
+    },
+    "ethshanghai--Life-CAI-ERC-8004-Security-Verification-Framework-": {
+      "default_branch": "main",
+      "heads": {
+        "main": "bb947e28f3dd9637a1f9b9f27d8c7b6f30fa6424"
+      }
+    },
+    "Dropineth-ethshanghai--Life-CAI-ERC-8004-Security-Verification-Framework--CAI": {
+      "default_branch": "main",
+      "heads": {
+        "main": "5c4a141080b6231484e9968fece416aec505a4c6"
+      }
+    },
+    "Solana-SG-LIfe-AINet": {
+      "default_branch": "main",
+      "heads": {
+        "main": "07206d65b7b125e1088d32b92746669ea475b036"
+      }
+    },
+    "l2-security-framework": {
+      "default_branch": "main",
+      "heads": {
+        "main": "2ce7df2b209d1cd33a8e38cd955c48e51747456a"
+      }
+    },
+    "jme": {
+      "default_branch": "main",
+      "heads": {
+        "assist/pinea-swarm-bench": "3c4f21a4e4c725d3536004684a875e3bfd143abb",
+        "assist/swarm-l3-l7": "f5c420351a41094d7f05d9160bb6a75b4d40bb6f",
+        "dev/architecture": "8032dfe7d54e5c2ec11a2d22469533766503342e",
+        "dev/embedded-demo": "8032dfe7d54e5c2ec11a2d22469533766503342e",
+        "dev/pinea-edge": "8032dfe7d54e5c2ec11a2d22469533766503342e",
+        "dev/swarmbench": "8032dfe7d54e5c2ec11a2d22469533766503342e",
+        "integration/ideathon-closure": "49689908f2afef9c8c680efdb445b9d1816b1ddd",
+        "integration/mouchili-v02": "925ea4af1af06c20dce5f0a9497f5ad5c86d81cb",
+        "integration/v0.2": "5faa77039e00cc31feeccb9c98bf1a2c164f1c95",
+        "main": "b89aa1f0c5caa8886c85cf24e66b2973b826afb6",
+        "release/ideathon-20261213": "1215c44b5ea8dec04b68338c6370d2729e4fc65f",
+        "submission/ideathon-final": "221d032acae2d5dbc00a0348099f906c84d6f097",
+        "submission/media-transfer-20261213": "804fa84b5c21a1e451c56bb5842e547945d58443"
+      }
+    }
+  }
+}
