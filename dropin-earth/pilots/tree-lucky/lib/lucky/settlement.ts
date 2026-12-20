@@ -22,7 +22,8 @@ export type Receipt = USDTRoute & {
 export type OrderState = "waiting" | "eligible" | "failed" | "reversed" | "review";
 
 function validId(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0 && !/[\s\x00-\x1f\x7f]/.test(value);
+  return typeof value === "string" && value.length > 0 && !/\s/.test(value) &&
+    [...value].every((c) => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127);
 }
 
 export function oneUSDTAtoms(decimals: number): string {

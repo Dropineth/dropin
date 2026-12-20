@@ -96,3 +96,10 @@ test("invalid authority data fail closed", () => {
   assert.throws(() => run([{ ...ok, orderId: "" }]));
   assert.throws(() => reconcileUSDT({ ...route, recipient: "" }, [], []));
 });
+
+test("authority identifiers containing embedded controls or whitespace remain inadmissible", () => {
+  for (const bad of ["a b", "a\t", "a\u0000b", "a\u001fb", "a\u007fb"]) {
+    assert.throws(() => run([], [bad]));
+    assert.equal(status([{...ok, txId: bad}]), "review");
+  }
+});

@@ -20,7 +20,7 @@ export function parseAction(v) {
 }
 
 // The receipt and card are written in one conditional statement. Concurrent retries read the winner.
-export function draw(random = crypto) {
+export function draw(random = globalThis.crypto) {
   return random.getRandomValues(new Uint8Array(1))[0] % 4;
 }
 export function receipt(row, now) {

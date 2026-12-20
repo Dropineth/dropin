@@ -1,3 +1,4 @@
+import { URL } from "node:url";
 import test from "node:test";
 import { strict as assert } from "node:assert";
 import { DatabaseSync } from "node:sqlite";
