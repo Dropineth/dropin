@@ -1,0 +1,1 @@
+ALTER TABLE `tree_lucky_rehearsals` ADD `demo_bucket` integer;
