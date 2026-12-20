@@ -215,6 +215,7 @@ import { FeedbackService } from "./domain/feedback/feedback-service.js";
 import { InMemoryStatusRepository, PrismaStatusRepository, StatusService } from "./domain/status/status-service.js";
 import { ReadinessService } from "./domain/status/readiness-service.js";
 import { MetricsService } from "./domain/status/metrics-service.js";
+import { treeRoutes } from "./routes/tree-engine/index.js";
 import { getPrisma } from "./lib/prisma.js";
 import { createChildStewardshipRoutes } from "./routes/child-stewardship/index.js";
 import { prismaChildSqlClient } from "./domain/child-stewardship/prisma-sql.js";
@@ -3827,6 +3828,8 @@ app.post("/canopyproof/terra/connectors/nasa-gibs/event-watches", async (c) => {
     data: await nasaGibsConnector().createEventWatch(await c.req.json(), nasaGibsActor(actor)),
   }, 201);
 });
+
+app.route("/canopyproof/tree/v1", treeRoutes());
 
 app.route(
   "/canopyproof/satellite",

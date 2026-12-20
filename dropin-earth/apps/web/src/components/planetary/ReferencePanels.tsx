@@ -172,6 +172,13 @@ function ParticipationPanel({ locale }: LocalizedProps) {
         <section className={styles.card}><span className={styles.eyebrow}>{t("EXPLORE & UNDERSTAND", "了解记录与规划")}</span><h2>{t("See what is available today.", "先看看目前有什么。")}</h2><p className={styles.bodyCopy}>{t("Browse environmental record examples or explore the Life++HERE community-space plan. Each page explains what is a sample, what is proposed and what is available.", "浏览环境记录示例，或了解 Life++HERE 社区空间规划。各页面会说明哪些是示例、哪些仍在规划，以及目前可以做什么。")}</p><div className={styles.linkRow}><Link className={styles.textLink} href={planetaryPath("/evidence", locale)}>{t("Explore a sample record", "查看记录示例")}<Arrow /></Link><Link className={styles.textLink} href={referenceLifePath("/life", locale)}>{t("Explore Life++HERE", "了解 Life++HERE")}<Arrow /></Link></div></section>
       </div>
     </div>
+    <section className={styles.authorityLink}>
+      <div>
+        <strong>{t("Your digital forest", "我的数字森林")}</strong>
+        <p>{t("Check availability for a US$1 contribution or look up an existing receipt.", "查看一美元参与是否开放，或凭已有收据查询进度。")}</p>
+      </div>
+      <a href={locale === "zh" ? "/zh/trees" : "/trees"}>{t("Open my forest", "进入数字森林")}<Arrow /></a>
+    </section>
     <details className={`${styles.metadata} ${styles.participationDetails}`}>
       <summary>{t("Payments, funding and financial participation", "支付、资金与出资参与")}</summary>
       <p className={styles.bodyCopy}>{t("Payments and financial participation are not available on this page. It is not connected to live fund balances, allocation records or transaction receipts. Missing information should not be read as a zero balance.", "本页尚未开放支付或出资参与，也未接入实时资金余额、拨付记录或交易凭据。未显示余额不代表余额为零。")}</p>

@@ -1,0 +1,43 @@
+# Fill in the reviewed API image digest, project settings and DB-only Secret
+# before enabling. Never give this job payment keys or authority signing keys.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: dropin-tree-cycle
+  namespace: canopyproof
+spec:
+  suspend: true
+  timeZone: Asia/Hong_Kong
+  schedule: "0 */6 * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 900
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: review
+              image: ghcr.io/dropineth/dropin/canopyproof-api:REPLACE_WITH_DIGEST
+              command: ["node", "--import", "tsx", "scripts/tree-cycle.ts"]
+              envFrom:
+                - configMapRef:
+                    name: tree-review-config
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: tree-review-db
+                      key: DATABASE_URL
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]

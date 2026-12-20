@@ -683,6 +683,15 @@ export function defaultCanopyProofSecurityPolicies(): readonly CanopyProofSecuri
       maxRequests: 30,
       actorRequired: true,
     },
+    ...(["checkout", "receipt", "stripe"] as const).map(path => ({
+      id: "tree-" + path,
+      tier: "mutation" as const,
+      pathPattern: "/canopyproof/tree/v1/" + path,
+      methods: ["POST"],
+      windowMs: 60_000,
+      maxRequests: path === "checkout" ? 10 : 120,
+      actorRequired: false, // Receipt capability or signed provider notice, never operator commands.
+    })),
     {
       id: "canopyproof-mutation",
       tier: "mutation",
