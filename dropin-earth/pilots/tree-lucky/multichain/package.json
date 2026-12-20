@@ -1,0 +1,15 @@
+{
+  "name": "dropin-tree-lucky-multichain",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@ton/core": "0.63.1",
+    "@ton/crypto": "4.0.2"
+  }
+}
