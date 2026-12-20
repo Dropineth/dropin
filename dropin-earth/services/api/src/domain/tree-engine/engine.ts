@@ -29,6 +29,8 @@ const operator = [
     clearedUsdCents: amount, bankEntry: root, escrowRoot: root }),
   z.strictObject({ type: z.literal("fund"), source: z.literal("regeneration"), sourceUnitId: z.uuidv4().lowercase(),
     sourceHead: root, clearedUsdCents: amount, bankEntry: root, escrowRoot: root }),
+  z.strictObject({ type: z.literal("releaseUnbound"), reservationId: z.uuidv4(), reconciliation: root,
+    outcome: z.literal("noSessionOrPayment"), reconciledAt: timestamp }),
   z.strictObject({ type: z.literal("order"), workOrder: root, paymentSettlement: root, grossUsdCents: z.literal(100) }),
   z.strictObject({ type: z.literal("plant"), evidenceRoot: root }),
   z.strictObject({ type: z.literal("verify"), evidenceRoot: root }),
@@ -94,6 +96,7 @@ export function claims(a: Action): string[] {
     case "register": return ["location/" + a.gpsHash, "stock/" + a.nurseryAllocation];
     case "fund": return ["bank/" + a.bankEntry, "escrow/" + a.escrowRoot,
       ...(a.source === "regeneration" ? ["surplus/" + a.sourceUnitId] : [])];
+    case "releaseUnbound": return ["reconciliation/" + a.reconciliation];
     case "reserve": return ["receipt/" + a.receiptHash, "reservation/" + a.reservationId];
     case "session": return ["session/" + a.sessionId];
     case "paid": return ["stripe/" + a.eventId, "payment/" + a.paymentId];
@@ -139,9 +142,17 @@ export function transition(unitId: string, prior: Unit | undefined, a: Action, a
       u.stage = "reserved";
       break;
     case "session":
-      requireGate(actor.role === "checkout" && u.stage === "reserved" && !u.sessionId
+      requireGate(((actor.role === "checkout" && u.stage === "reserved")
+        || (actor.role === "stripe" && ["reserved", "held"].includes(u.stage))) && !u.sessionId
         && u.reservation?.reservationId === a.reservationId, "invalid_session");
       u.sessionId = a.sessionId;
+      break;
+    case "releaseUnbound":
+      requireGate(manager && u.stage === "reserved" && !u.sessionId && !u.paymentId
+        && u.reservation?.reservationId === a.reservationId
+        && Date.parse(a.reconciledAt) >= u.reservation.expiresAt * 1000 && Date.parse(a.reconciledAt) <= t,
+      "reconciliation_required");
+      u.stage = "expired";
       break;
     case "paid": case "expired":
       requireGate(actor.role === "stripe" && a.unitId === u.unitId && (u.stage === "reserved" || (u.stage === "held" && !u.paymentId))

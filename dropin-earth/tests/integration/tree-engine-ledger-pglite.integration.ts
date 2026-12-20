@@ -98,7 +98,7 @@ test("REU events, global commitments and six-hour reviews survive new ledger ins
         assert.equal(org, scope.organizationId);
         assert.equal(project, scope.projectId);
         assert.equal(root, digest("planting"));
-        assert.deepEqual(binding, { contributorId: guardian.id, gpsHash: register("one").gpsHash, orderedAt: new Date(start).toISOString() });
+        assert.deepEqual(binding, { contributorId: guardian.id, gpsHash: register("one").gpsHash, orderedAt: new Date(start + 3_600_000).toISOString() });
         return projectCurrent && evidenceCurrent;
       },
     });
@@ -136,11 +136,25 @@ test("REU events, global commitments and six-hour reviews survive new ledger ins
     })), /claims_pkey/);
     assert.equal((await ledger.audit(operator.id, second)).head, registered2.head);
 
+    const lost = { receiptKey: randomUUID(), mode: "gift", channel: "web" } as const;
+    const unbound = await ledger.reserve(lost);
+    const lostHead = (await ledger.audit(operator.id, first)).head;
+    const release = { type: "releaseUnbound", outcome: "noSessionOrPayment",
+      reservationId: unbound.reservationId, reconciliation: digest("no-session"), reconciledAt: clock() } as const;
+    await assert.rejects(ledger.execute(operator, signed(first, lostHead, release)), /reconciliation_required/);
+    now += 3_600_000;
+    assert.equal((await ledger.availability()).availableUnits, 0);
+    const reconciled = signed(first, lostHead, { ...release, reconciledAt: clock() });
+    await assert.rejects(ledger.execute(operator, { ...reconciled, signatures: [] }), /missing_reviews/);
+    await ledger.execute(operator, reconciled);
+    assert.equal((await ledger.receipt(lost.receiptKey)).stage, "expired");
+
     const expired = { receiptKey: randomUUID(), mode: "individual", channel: "web" } as const;
     const old = await ledger.reserve(expired);
     assert.deepEqual(await open().reserve(expired), old);
     await assert.rejects(ledger.reserve({ ...expired, mode: "brand" }), /reservation_unavailable/);
-    await ledger.bindSession(first, old.reservationId, "cs_old");
+    // Session creation succeeded remotely but the initial response was lost.
+    // Only the signed provider notice is available to recover the binding.
     await ledger.notice({ type: "expired", unitId: first, reservationId: old.reservationId, sessionId: "cs_old", eventId: "evt_expired" });
     const expiredReceipt = await ledger.receipt(expired.receiptKey);
     assert.equal(expiredReceipt.stage, "expired");
@@ -168,12 +182,13 @@ test("REU events, global commitments and six-hour reviews survive new ledger ins
     await assert.rejects(ledger.notice({ ...paid, paymentId: "pi_other" }), /conflicting_notice/);
     assert.deepEqual(await ledger.receipt(expired.receiptKey), expiredReceipt);
     assert.equal((await ledger.receipt(gift.receiptKey)).stage, "paid");
+    assert.equal((await ledger.receipt(lost.receiptKey)).stage, "expired");
     assert.ok(!JSON.stringify(captured).includes(gift.receiptKey));
 
     await ledger.execute(operator, signed(second, registered2.head, fund("two")));
     const another = await ledger.reserve({ receiptKey: randomUUID(), mode: "brand", channel: "merchant" });
     assert.equal(another.unitId, second);
-    await ledger.bindSession(second, another.reservationId, "cs_two");
+    // The same recovery must support a captured payment with an earlier refund.
     await assert.rejects(ledger.notice({
       ...paid, unitId: second, reservationId: another.reservationId, sessionId: "cs_two", eventId: "evt_again",
     }), /claims_pkey/);

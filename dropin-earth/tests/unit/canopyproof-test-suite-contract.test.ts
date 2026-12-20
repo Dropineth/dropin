@@ -210,7 +210,12 @@ test("browser tests have an explicit runner and CanopyProof CI preserves every g
     "tests/browser/lifepp-scene-viewer.spec.ts",
     "tests/browser/lifepp.spec.ts",
     "tests/browser/maplibre-remediation.spec.ts",
+    "tests/browser/tree-engine.spec.ts",
   ]);
+  const treeWorkflow = readFileSync(join(ROOT, "..", ".github/workflows/tree-engine.yml"), "utf8");
+  assert.equal(requireScript(manifest, "test:tree:browser"), "node --test --import tsx tests/browser/tree-engine.spec.ts");
+  assert.match(treeWorkflow, /npm run test:tree:browser/);
+  assert.match(treeWorkflow, /run: npm run test:tree$/m);
   assert.match(
     requireScript(manifest, "test:webgl:browser"),
     /canopyproof-global-impact-webgl\.spec\.ts/,

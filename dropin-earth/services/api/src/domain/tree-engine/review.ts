@@ -39,7 +39,7 @@ export type Request = z.infer<typeof requestSchema>;
 export function requiredReviews(command: Command): (keyof Reviewers)[] {
   switch (command.type) {
     case "register": return ["legal", "field", "finance"];
-    case "fund": case "order": case "expense": return ["finance"];
+    case "fund": case "order": case "expense": case "releaseUnbound": return ["finance"];
     case "right": return command.kind === "carbon" ? ["legal", "registry"] : ["legal"];
     case "settle": return command.kind === "carbon" ? ["finance", "registry"] : ["finance"];
     case "close": return ["finance", "field"];

@@ -11,6 +11,9 @@ const digest = /^[a-f0-9]{64}$/;
 // Project funding is an eligibility check only. Per-unit cash is reserved separately.
 const eligibleProject = `
   SELECT p.id, funded.transitioned_at AS funded_at,
+         r.valid_until AS project_until,
+         (f.fact_record #>> '{candidate,validUntil}')::timestamptz AS funding_until,
+         least(p.target_tree_count, (r.fact_record #>> '{intervention,targetTreeCount}')::bigint) AS capacity,
          (r.fact_record #>> '{intervention,startsAt}')::timestamptz AS starts_at,
          (r.fact_record #>> '{intervention,endsAt}')::timestamptz AS ends_at
     FROM projects.projects p
@@ -65,6 +68,40 @@ async function allowed(query: Query, sql: string, params: unknown[]) {
 export async function checkProject(query: Query, orgId: string, projectId: string): Promise<boolean> {
   if (!identifier.test(orgId) || !identifier.test(projectId)) return false;
   return allowed(query, `SELECT EXISTS (${eligibleProject}) AS allowed`, [orgId, projectId]);
+}
+
+// Call before admitting a new commitment in the same serializable transaction
+// as the append. A funded intervention may cover only part of the project.
+// Keep one hour of both authorities for reconciliation after monitoring ends.
+export async function checkHorizon(
+  query: Query, orgId: string, projectId: string, monitorUntil: string, registering: boolean, guardianId: string,
+): Promise<boolean> {
+  if (!identifier.test(orgId) || !identifier.test(projectId) || !identifier.test(guardianId)
+    || !Number.isFinite(Date.parse(monitorUntil))
+    || new Date(monitorUntil).toISOString() !== monitorUntil) return false;
+  return allowed(query, `WITH eligible AS (${eligibleProject})
+    SELECT EXISTS (
+      SELECT 1 FROM eligible
+       WHERE current_setting('tree.project_id', true) = $2
+         AND $3::timestamptz > statement_timestamp() AND $3::timestamptz > starts_at
+         AND $3::timestamptz + interval '1 hour' <= project_until
+         AND $3::timestamptz + interval '1 hour' <= funding_until
+         -- Resolve the same durable binding required by the command route.
+         -- A verifier-only member cannot submit a planting report.
+         AND EXISTS (
+           SELECT 1 FROM unnest(ARRAY['owner','admin','researcher','community']) AS permitted(role)
+           CROSS JOIN LATERAL identity.resolve_authorization_binding($5, permitted.role, $1) guardian
+           WHERE guardian.participant_type = 'human' AND guardian.participant_verification_status = 'verified'
+             AND permitted.role = ANY(guardian.participant_roles)
+             AND guardian.bound_organization_id = $1 AND guardian.organization_verification_status = 'verified'
+             AND guardian.membership_id <> '' AND guardian.membership_role = permitted.role
+             AND guardian.membership_status = 'active' AND guardian.organization_accreditation_status = 'approved'
+             AND guardian.latest_accreditation_id <> '' AND guardian.latest_accreditation_status = 'approved'
+         )
+         AND (SELECT count(*) FROM tree.events
+               WHERE organization_id = $1 AND project_id = $2 AND revision = 1)
+             + CASE WHEN $4::boolean THEN 1 ELSE 0 END <= capacity
+    ) AS allowed`, [orgId, projectId, monitorUntil, registering, guardianId]);
 }
 
 // Use only for new commitments. Monitoring and reconciliation must

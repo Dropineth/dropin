@@ -22,7 +22,7 @@ import {
   PrismaCanopyProofProjectLifecycleRepository, type CanopyProofProjectLifecycleAuthorityResolver,
 } from "../../services/api/src/domain/canopyproof/project-lifecycle-postgres.js";
 import { PrismaCanopyProofTrustRegistryService } from "../../services/api/src/domain/canopyproof/trust-registry.js";
-import { checkEvidence, checkProject, type PlantingBinding, type Query } from "../../services/api/src/domain/tree-engine/authority.js";
+import { checkEvidence, checkHorizon, checkProject, type PlantingBinding, type Query } from "../../services/api/src/domain/tree-engine/authority.js";
 import { genesis, type Actor, type Command } from "../../services/api/src/domain/tree-engine/engine.js";
 import { TreeLedger, prismaAtomic } from "../../services/api/src/domain/tree-engine/ledger.js";
 import {
@@ -132,7 +132,7 @@ async function activateFunding(client: PrismaClient, projectAuthorityRoot: strin
     commitmentCents: 100, allocatedCents: 100, allocatedAt: at(8),
     milestones: [{ milestoneId: "field", amountCents: 100, dueAt: at(9), status: "planned", evidenceRoots: [], proofRecordRoots: [] }],
     reportingPeriodStart: at(7), reportingPeriodEnd: at(10), policyId: "policy", policyRoot: hash("policy"),
-    preparedAt: at(11), validFrom: at(12), validUntil: at(3000),
+    preparedAt: at(11), validFrom: at(12), validUntil: at(2960),
   }, funder("preparer", "researcher"));
   const review = buildCanopyProofFundingAccountabilityReview({
     candidate, decision: "approved", reviewedAt: at(13), rationale: "Independent review of the grant for a test site.",
@@ -199,7 +199,7 @@ async function orderUnit(db: PGlite) {
   };
   const reviewers = trustedReviewers.parse(Object.fromEntries(Object.entries(keypairs).map(([purpose, pair]) =>
     [purpose, { id: "fixture_" + purpose, publicKey: pair.publicKey.export({ format: "der", type: "spki" }).toString("base64") }])));
-  const ledger = new TreeLedger(prismaAtomic(client), scope, reviewers, 1);
+  const ledger = new TreeLedger(prismaAtomic(client), scope, reviewers, 2);
   const unitId = randomUUID();
   const receiptKey = randomUUID();
   const manager: Actor = { id: "publisher", role: "admin" };
@@ -216,16 +216,30 @@ async function orderUnit(db: PGlite) {
     return ledger.execute(actor, input);
   }
 
-  await execute(manager, {
+  const registration = {
     type: "register", guardianId: guardian.id, gpsHash, nurseryId: "nursery", nurseryAllocation: hash("stock"),
     landConsent: hash("consent"), careAgreement: hash("care"), species: "acacia", country: "KE", monitorUntil: at(2800),
     budget: { nursery: 10, planting: 20, care: 10, monitoring: 10, replacement: 10, operations: 20, risk: 10, obligations: 10 },
-  });
+  } as const;
+  await assert.rejects(execute(manager, { ...registration, monitorUntil: at(2901) }), /authority_horizon/);
+  // Unknown identity, agent, verifier-only human, and researcher from a different organization.
+  for (const guardianId of ["absent", "advisory", "first", "auditor"]) {
+    await assert.rejects(execute(manager, { ...registration, guardianId }), /authority_horizon/);
+  }
+  await execute(manager, registration);
   assert.equal((await ledger.availability()).availableUnits, 0);
   await execute(manager, {
     type: "fund", source: "restrictedGrant", clearedUsdCents: 100, bankEntry: hash("capital"), escrowRoot: hash("escrow"),
   });
   assert.equal((await ledger.availability()).availableUnits, 1);
+  const setMembership = (status: "active" | "suspended") => db.transaction(async tx => {
+    await tx.query("SELECT set_config('app.actor_id', 'publisher', true)");
+    await tx.query("UPDATE organizations.memberships SET status = $1 WHERE actor_id = $2", [status, guardian.id]);
+  });
+  await setMembership("suspended");
+  assert.equal((await ledger.availability()).availableUnits, 0);
+  await assert.rejects(ledger.reserve({ receiptKey, mode: "gift", channel: "web" }), /no_available_unit/);
+  await setMembership("active");
   const { reservationId } = await ledger.reserve({ receiptKey, mode: "gift", channel: "web" });
   await ledger.bindSession(unitId, reservationId, "cs_fixture");
   await ledger.notice({
@@ -293,7 +307,7 @@ test("REU requires current project, funding, site, guardian, observation and ind
     await prepareAuthorities(db);
     await registry.registerProject({
       id: project, organizationId: org, title: "Test planting project", projectType: "reforestation",
-      regionId: "zone", targetTreeCount: 1, location: { latitude: 1, longitude: 1, areaHectares: 1 },
+      regionId: "zone", targetTreeCount: 2, location: { latitude: 1, longitude: 1, areaHectares: 1 },
       governancePolicyId: "policy", createdAt: at(3),
     }, "keeper", "owner", "fixture-project");
     await registry.updateProjectStatus(project, {
@@ -310,7 +324,16 @@ test("REU requires current project, funding, site, guardian, observation and ind
     assert.equal(await checkProject(query, org, project), false);
     await db.query("SELECT set_config('app.organization_id', $1, false)", [org]);
 
+    await db.query("SELECT set_config('tree.project_id', $1, false)", [project]);
+    // Grant ends at minute 2960, project at 3000. Exactly 60 minutes for closing is valid.
+    assert.equal(await checkHorizon(query, org, project, at(2900), true, "keeper"), true);
+    assert.equal(await checkHorizon(query, org, project, at(2901), true, "keeper"), false);
+    assert.equal(await checkHorizon(query, org, project, at(3000), true, "keeper"), false);
+    assert.equal(await checkHorizon(query, org, project, "invalid", true, "keeper"), false);
     const { ledger, unitId, receiptKey, binding, execute, guardian, verifier } = await orderUnit(db);
+    // The wider project and pilot have room for two units, but only one is approved.
+    assert.equal(await checkHorizon(query, org, project, at(2800), false, "keeper"), true);
+    assert.equal(await checkHorizon(query, org, project, at(2800), true, "keeper"), false);
     const deviceObservation = await reviewObservation(registry, query, binding, "device_observation", true);
     assert.equal(await deviceObservation.accepted(), false, "missing device evidence custody");
     const { evidence, decision, accepted } = await reviewObservation(registry, query, binding, "observation", false,
