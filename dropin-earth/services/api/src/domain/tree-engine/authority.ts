@@ -67,6 +67,15 @@ export async function checkProject(query: Query, orgId: string, projectId: strin
   return allowed(query, `SELECT EXISTS (${eligibleProject}) AS allowed`, [orgId, projectId]);
 }
 
+// Use only for new commitments. Monitoring and reconciliation must
+// continue after the planting window ends.
+export async function checkPlantingWindow(query: Query, orgId: string, projectId: string): Promise<boolean> {
+  if (!identifier.test(orgId) || !identifier.test(projectId)) return false;
+  return allowed(query, `WITH eligible AS (${eligibleProject})
+    SELECT EXISTS (SELECT 1 FROM eligible WHERE starts_at <= statement_timestamp()
+      AND (ends_at IS NULL OR ends_at > statement_timestamp() + interval '1 hour')) AS allowed`, [orgId, projectId]);
+}
+
 // A registration hash identifies a record. Only the terminal, human-verified
 // decision authorizes reliance. Any later event (including a challenge) makes
 // the decision stale until CanopyProof completes its own review again.

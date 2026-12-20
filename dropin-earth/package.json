@@ -9,6 +9,7 @@
     "services/*"
   ],
   "scripts": {
+    "tree:prepare": "tsx scripts/tree-prepare.ts",
     "tree:cycle": "tsx scripts/tree-cycle.ts",
     "test:tree": "node --test --test-concurrency=1 --import tsx tests/unit/tree-engine*.test.ts tests/integration/tree-engine-*.integration.ts",
     "test:tree:browser": "node --test --import tsx tests/browser/tree-engine.spec.ts",

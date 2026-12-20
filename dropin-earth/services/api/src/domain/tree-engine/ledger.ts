@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { hashJson } from "@dropin/crypto";
 import type { PrismaClient } from "@prisma/client";
 import { z } from "zod";
-import { checkEvidence, checkProject, type Query } from "./authority.js";
+import { checkEvidence, checkPlantingWindow, checkProject, type Query } from "./authority.js";
 import { evaluateCycle, type CycleRow } from "./cycle.js";
 import {
   actionSchema, checkoutInput, claims, economics, genesis, requireGate, transition,
@@ -23,8 +23,8 @@ type Payload = { actor: Actor; at: string; action: Action;
   review?: Pick<Request, "validUntil" | "signatures"> & { keys: Reviewers } };
 type Entry = { unit_id: string; revision: number; previous_root: string; request_id: string; event_root: string; payload: Payload };
 type Stream = { unit?: Unit; head: string; revision: number; events: Entry[] };
-type Policy = { project: typeof checkProject; evidence: typeof checkEvidence };
-const authorities = { project: checkProject, evidence: checkEvidence };
+type Policy = { project: typeof checkProject; window?: typeof checkPlantingWindow; evidence: typeof checkEvidence };
+const authorities = { project: checkProject, window: checkPlantingWindow, evidence: checkEvidence };
 const checkout = { id: "tree-checkout", role: "checkout" } as const;
 const stripe = { id: "stripe-webhook", role: "stripe" } as const;
 
@@ -71,8 +71,9 @@ export class TreeLedger {
     });
   }
 
-  private project(q: Query) {
-    return this.policy.project(q, this.scope.organizationId, this.scope.projectId);
+  private project(q: Query, planting = false) {
+    const check = planting ? this.policy.window ?? this.policy.project : this.policy.project;
+    return check(q, this.scope.organizationId, this.scope.projectId);
   }
 
   private async current(q: Query, unit: Unit) {
@@ -130,7 +131,8 @@ export class TreeLedger {
       verifyReviews(this.keys, this.scope, actor, request, at, stream.unit?.registration.guardianId
         ?? (action.type === "register" ? action.guardianId : undefined));
       const next = transition(unitId, stream.unit, action, actor, at);
-      if (action.type !== "freeze") requireGate(await this.current(q, next), "authority_unavailable");
+      if (action.type === "order") requireGate(await this.project(q, true), "planting_window_closed");
+      else if (action.type !== "freeze") requireGate(await this.current(q, next), "authority_unavailable");
       if (action.type === "fund" && action.source === "regeneration") {
         // One source may back one successor. Require an independently cleared
         // escrow deposit and preserve the full original capital, even after close.
@@ -158,7 +160,7 @@ export class TreeLedger {
 
   availability() {
     return this.run(checkout.id, async (q, at) => {
-      if (!await this.project(q)) return { checkoutEnabled: false, availableUnits: 0 };
+      if (!await this.project(q, true)) return { checkoutEnabled: false, availableUnits: 0 };
       return { checkoutEnabled: true, availableUnits: (await this.units(q)).filter(s => this.eligible(s, at)).length };
     });
   }
@@ -178,7 +180,7 @@ export class TreeLedger {
     const { receiptKey, mode, channel } = checkoutInput.parse(input);
     const receiptHash = hashJson({ receiptKey });
     return this.run(checkout.id, async (q, at) => {
-      requireGate(await this.project(q), "project_unavailable");
+      requireGate(await this.project(q, true), "project_unavailable");
       const prior = await this.lookup(q, receiptHash);
       if (prior) {
         const { unit, reservation } = prior;
@@ -202,7 +204,7 @@ export class TreeLedger {
     return this.run(checkout.id, async (q, at) => {
       const s = await this.stream(q, unitId);
       requireGate(s.unit?.stage === "reserved" && s.unit.reservation?.reservationId === reservationId
-        && s.unit.reservation.expiresAt * 1000 > Date.parse(at) && await this.project(q), "reservation_unavailable");
+        && s.unit.reservation.expiresAt * 1000 > Date.parse(at) && await this.project(q, true), "reservation_unavailable");
       if (s.unit.sessionId === sessionId) return;
       await this.append(q, s, unitId, "bind/" + reservationId, { actor: checkout, at,
         action: { type: "session", reservationId, sessionId } });

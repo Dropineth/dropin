@@ -4,17 +4,22 @@ import { z } from "zod";
 import { commandSchema, identifier, requireGate, type Actor, type Command, type Scope } from "./engine.js";
 
 const reviewer = z.enum(["field", "finance", "legal", "registry"]);
-export const trustedReviewers = z.record(reviewer, z.strictObject({
+const reviewerKey = z.strictObject({
   id: identifier,
   // DER SubjectPublicKeyInfo in base64. Verification keys only.
   publicKey: z.base64().max(256),
-})).superRefine((keys, ctx) => {
+});
+export const trustedReviewers = z.strictObject({
+  finance: reviewerKey, field: reviewerKey, legal: reviewerKey,
+  registry: reviewerKey.optional(),
+}).superRefine((keys, ctx) => {
+  const entries = Object.values(keys).filter(key => key !== undefined);
   for (const column of ["id", "publicKey"] as const) {
-    if (new Set(Object.values(keys).map(key => key[column])).size !== Object.keys(keys).length) {
+    if (new Set(entries.map(key => key[column])).size !== entries.length) {
       ctx.addIssue({ code: "custom", message: "independent reviewers required" });
     }
   }
-  for (const { publicKey } of Object.values(keys)) {
+  for (const { publicKey } of entries) {
     try {
       const key = createPublicKey({ format: "der", type: "spki", key: Buffer.from(publicKey, "base64") });
       if (key.asymmetricKeyType !== "ed25519" || key.export({ type: "spki", format: "der" }).toString("base64") !== publicKey) {
@@ -58,7 +63,7 @@ export function verifyReviews(keys: Reviewers, scope: Scope, actor: Actor, reque
   for (const purpose of required) {
     const key = keys[purpose];
     const sig = request.signatures.find(s => s.purpose === purpose);
-    requireGate(sig && key.id !== actor.id && key.id !== guardian && verify(null,
+    requireGate(key && sig && key.id !== actor.id && key.id !== guardian && verify(null,
       reviewMessage(scope, actor, request, purpose),
       { format: "der", type: "spki", key: Buffer.from(key.publicKey, "base64") },
       Buffer.from(sig.signature, "base64")), "invalid_review");

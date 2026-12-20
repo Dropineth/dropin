@@ -265,3 +265,16 @@ test("only listed agents can read a cycle and no agent can write or inspect priv
     assert.deepEqual(calls, []);
   }
 });
+
+test("Open Tree API exposes strict request schemas and no authority credentials", async () => {
+  const res = await treeRoutes(() => undefined).request("/openapi.json");
+  assert.equal(res.status, 200);
+  const api = await res.json();
+  assert.equal(api.openapi, "3.1.0");
+  for (const path of ["/commands", "/checkout", "/receipt"]) {
+    const schema = api.paths[path].post.requestBody.content["application/json"].schema;
+    assert.equal(schema.additionalProperties, false);
+  }
+  assert.equal(Object.keys(api.paths).length, 7);
+  assert.equal(api.paths["/agent"].post, undefined);
+});

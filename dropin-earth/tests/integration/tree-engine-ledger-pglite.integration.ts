@@ -198,6 +198,12 @@ test("REU events, global commitments and six-hour reviews survive new ledger ins
       type: "right", kind: "carbon", titleRoot: digest("title"), holderId: "institution", legalOpinion: digest("opinion"),
       registry: "REGISTRY", serial: "FIXTURE-001", issuanceRoot: digest("issuance"),
     } as const;
+    const { registry, ...nonCarbonKeys } = reviewers;
+    assert.ok(registry);
+    const noRegistry = new TreeLedger(atomic, scope, trustedReviewers.parse(nonCarbonKeys), 3, {
+      project: async () => true, evidence: async () => true,
+    });
+    await assert.rejects(noRegistry.execute(reviewer, signed(first, head, right, reviewer)), /invalid_review/);
     await append(right, reviewer);
     await append({
       type: "settle", kind: "carbon", titleRoot: right.titleRoot, source: "externalBuyer", buyerId: "external",

@@ -1,3 +1,4 @@
+import { openTreeApi } from "./openapi.js";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -43,6 +44,7 @@ export function treeRoutes(runtime: () => ReturnType<typeof treeRuntime> = treeR
     if (error instanceof z.ZodError || error instanceof SyntaxError) return c.json({ error: "invalid_request" }, 400);
     return c.json({ error: "tree_unavailable" }, 503);
   });
+  router.get("/openapi.json", c => c.json(openTreeApi()));
   router.get("/status", async c => {
     const r = runtime();
     if (!r?.checkoutEnabled || !r.stripe) return c.json({ checkoutEnabled: false, availableUnits: 0 });
