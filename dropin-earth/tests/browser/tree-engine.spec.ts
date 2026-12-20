@@ -63,7 +63,7 @@ test("bilingual Tree entry, payment gate, retries, ledger receipts and private g
     await page.goto(new URL("/trees?tgWebAppStartParam=trees", origin).href);
     await page.getByRole("radio", { name: "As a gift" }).check();
     await page.getByRole("button", { name: /Continue to Stripe/ }).click();
-    await page.getByRole("alert").waitFor();
+    await page.getByRole("alert").filter({ hasText: "Checkout could not open." }).waitFor();
     assert.equal(checkouts.length, 1);
     const intent = checkouts[0]!;
     assert.equal(intent.mode, "gift");
