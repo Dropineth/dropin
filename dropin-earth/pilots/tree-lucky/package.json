@@ -1,0 +1,13 @@
+{
+  "name": "dropin-quicknet-verifier",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.*",
+    "verify": "node verify.mjs"
+  },
+  "dependencies": {
+    "@noble/curves": "2.5.1",
+    "@noble/hashes": "2.5.1"
+  }
+}

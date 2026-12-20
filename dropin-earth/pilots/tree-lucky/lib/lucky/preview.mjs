@@ -1,6 +1,7 @@
 // Offline/private simulation only. No token transfers or payout authority.
 // Execute each command list in a single D1 batch or SQLite write transaction.
-export const VERSION="tree-lucky-round-v3";
+import { targetAfter, dueTime, makeProof, snapshot } from "./proof.mjs";
+export const VERSION="tree-lucky-round-v4";
 export const ttl=900000;
 const R="tree_lucky_preview_rounds";
 const T="tree_lucky_rehearsals";
@@ -10,14 +11,17 @@ const open="INSERT INTO "+R+"(round_no) SELECT "+next+" WHERE 1 ON CONFLICT(roun
 export const start="INSERT INTO "+T+"(lookup,order_id,created) VALUES(?,?,?) ON CONFLICT(lookup) DO NOTHING";
 export const progress=`SELECT ${next} AS roundNo, COUNT(seat) AS count FROM ${T} WHERE round_no=${next}`;
 export const read=`SELECT t.order_id,t.created,t.selected,t.confirmed,t.reversed,t.round_no,t.seat,
- r.sealed,r.winner,r.frozen,(SELECT COUNT(seat) FROM ${T} WHERE round_no=t.round_no) AS count
+ r.sealed,r.winner,r.frozen,r.roster,r.beacon_round,r.proof,(SELECT COUNT(seat) FROM ${T} WHERE round_no=t.round_no) AS count
  FROM ${T} t LEFT JOIN ${R} r ON r.round_no=t.round_no WHERE t.lookup=?`;
 const join=`${seats} UPDATE ${T} SET receipt=?,selected=?,confirmed=?,round_no=${next},
  seat=(SELECT MIN(n) FROM slots WHERE NOT EXISTS
    (SELECT 1 FROM ${T} a WHERE a.round_no=${next} AND a.seat=n))
  WHERE lookup=? AND order_id=? AND order_id LIKE 'TR-%' AND receipt IS NULL AND reversed IS NULL
  AND created<=? AND created>? AND (SELECT COUNT(seat) FROM ${T} WHERE round_no=${next})<100`;
-const seal=`UPDATE ${R} SET winner=?,sealed=?
+const orderList=`(SELECT json_group_array(order_id) FROM
+ (SELECT order_id FROM ${T} t WHERE t.round_no=${R}.round_no AND t.seat BETWEEN 1 AND 100
+ AND t.confirmed IS NOT NULL AND t.receipt IS NOT NULL AND t.reversed IS NULL ORDER BY t.seat))`;
+const seal=`UPDATE ${R} SET sealed=?,beacon_round=?,roster=${orderList}
  WHERE round_no=(SELECT round_no FROM ${T} WHERE lookup=? AND order_id=?)
  AND sealed IS NULL AND winner IS NULL AND frozen IS NULL
  AND (SELECT COUNT(*) FROM ${T} t WHERE t.round_no=${R}.round_no AND t.seat BETWEEN 1 AND 100
@@ -45,29 +49,31 @@ export function parseAction(v){
   if(change&&(typeof v.order!=="string"||!/^TR-[0-9A-F]{24}$/.test(v.order)))return null;
   return v;
 }
-export function pickSeat(random=globalThis.crypto){
-  // Exactly two accepted byte values per seat. No modulo bias.
-  for(let i=0;i<32;i++){
-    const b=random.getRandomValues(new Uint8Array(1))[0];
-    if(b<200)return b%100+1;
-  }
-  throw new Error("Sampling unavailable");
+const finish=`UPDATE ${R} SET winner=?,proof=? WHERE round_no=? AND sealed=? AND beacon_round=?
+ AND winner IS NULL AND proof IS NULL AND frozen IS NULL AND roster=? AND roster=${orderList}`;
+// Only a verified, exactly matching future beacon can complete the locked round.
+export function finalizeCommands(row,beacon,now) {
+  if(!Number.isSafeInteger(now)||now<dueTime(row.beacon_round))throw Error("Beacon not due");
+  const p=makeProof(row,beacon);
+  return [[finish,p.winner,JSON.stringify(p),row.round_no,row.sealed,row.beacon_round,row.roster]];
 }
 export function confirmCommands(key,order,tx,now,random=globalThis.crypto){
   if(!tx||!key||!order||!Number.isSafeInteger(now))throw new Error("Missing preview binding");
   const card=random.getRandomValues(new Uint8Array(1))[0]%4;
-  // Only the command that fills the pool can persist a sampled winner.
-  return [[open],[join,tx,card,now,key,order,now,now-ttl],[seal,pickSeat(random),now,key,order]];
+  // The cosmetic tree card never selects the winner. The 100th entry only fixes the roster and target.
+  return [[open],[join,tx,card,now,key,order,now,now-ttl],[seal,now,targetAfter(now),key,order]];
 }
 export const fillCommands=(roundNo,now)=>[[open],[fill,now,now,roundNo]];
 export const reverseCommands=(key,order,now)=>[[freeze,now,key,order],[cancel,now,key,order]];
 export function receipt(row,now){
   if(!row)return null;
   const state=row.round_no==null&&!row.order_id.startsWith("TR-")?"archive":
-    row.frozen!=null?"frozen":row.reversed!=null?"reversed":row.sealed!=null?"drawn":
+    row.frozen!=null?"frozen":row.reversed!=null?"reversed":row.sealed!=null?(row.winner==null?"beacon":"drawn"):
     row.confirmed!=null?"waiting":row.created+ttl<=now?"expired":"pending";
-  const closed=state==="drawn"||state==="frozen";
-  return {version:VERSION,preview:true,currency:"USDT",amount:"1",order:row.order_id,
+  const closed=row.winner!=null && (state==="drawn"||state==="frozen");
+  const lock=row.beacon_round!=null?snapshot(row):null;
+  const proof=row.proof?JSON.parse(row.proof):null;
+  return {version:row.sealed!=null&&!lock?"tree-lucky-round-v3":VERSION,preview:true,lock,proof,currency:"USDT",amount:"1",order:row.order_id,
     state,created:row.created,expires:row.created+ttl,card:row.selected,roundNo:row.round_no,
     count:row.count,seat:row.seat,winner:closed?row.winner:null,sealed:row.sealed,
     simulatedGrossUSDT:closed?(row.seat===row.winner?70:0):null,
